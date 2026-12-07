@@ -220,7 +220,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       connect({type: 'resume', ...stored});
     }
   } catch {}
-  return {maneuver: raceId => send({type: 'maneuver', raceId}),
+  return {pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
     begin: raceId => send({type: 'begin', raceId}),
     setWindSettings: settings => send({type: 'windSettings', settings}),
     resetResults: () => send({type: 'resetResults'}),

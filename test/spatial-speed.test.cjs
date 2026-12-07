@@ -6,7 +6,7 @@ const settings=vector=>({amplitude:20,period:20,irregularity:50,vector});
 
 test('初期値と各設定の範囲・型を検証する',()=>{
  assert.equal(defaultVectorWind.meanSpeed,6);assert.equal(defaultVectorWind.directionVariation,30);assert.equal(defaultVectorWind.speedVariation,30);
- assert.equal(defaultVectorWind.spatialScale,100);assert.equal(defaultVectorWind.timeScale,60);assert.equal(defaultVectorWind.advectionSpeed,2);assert.equal(defaultVectorWind.updateHz,10);
+ assert.equal(defaultVectorWind.spatialScale,200);assert.equal(defaultVectorWind.timeScale,60);assert.equal(defaultVectorWind.advectionSpeed,2);assert.equal(defaultVectorWind.updateHz,10);
  for(const [key,p] of Object.entries(vectorWindParameters))for(const value of [NaN,Infinity,'1',null,p.min-1,p.max+1])assert.throws(()=>validateWindSettings(settings({[key]:value})),RangeError);
  assert.throws(()=>validateWindSettings(settings({updateHz:2.5})),RangeError);
  assert.throws(()=>validateWindSettings(settings(null)),RangeError);

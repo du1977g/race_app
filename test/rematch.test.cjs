@@ -15,7 +15,7 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
   const source = html.slice(html.indexOf('function updateRaceButton()'), html.indexOf('function raceAction()'));
   const buttons = {};
   const context = vm.createContext({
-    $: id => buttons[id] ??= {}, ownBoat: () => ({}),
+    $: id => buttons[id] ??= {dataset:{},setAttribute(name,value){this[name]=value;}}, ownBoat: () => ({}),
     raceFrames: [], finished: true, replaying: false, replayPaused: false,
     race: {maneuverBlocked: () => false}, raceEnded: () => false,
     online: null, running: false, countingDown: false, spectating: false, t: 0, markApproach: {},
@@ -123,6 +123,8 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   const stagedPositions = room.frames[0].boats.map(boat => [boat.x, boat.y]);
   send(host, {type: 'begin', raceId: firstRaceId});
   assert.equal(room.phase, 'countdown');
+  send(host, {type:'pump',raceId:firstRaceId});
+  assert.equal(room.race.boats[host.player.slot].pumpsLeft,3);
   assert.equal(room.raceId, firstRaceId);
   assert.deepEqual({...room.race.markApproach}, course);
   assert.deepEqual(room.frames[0].boats.map(boat => [boat.x, boat.y]), stagedPositions);
@@ -149,6 +151,18 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   now = countdownStart + 3000;tick();
   assert.equal(room.phase, 'racing');
   assert.equal(room.race.time, 0);
+  now+=50;tick();
+  const pumped=room.race.boats[host.player.slot];
+  send(host,{type:'pump',raceId:firstRaceId-1});assert.equal(pumped.pumpsLeft,3);
+  send(host,{type:'pump',raceId:firstRaceId});assert.equal(pumped.pumpsLeft,2);
+  send(host,{type:'pump',raceId:firstRaceId});assert.equal(pumped.pumpsLeft,2);
+  assert.equal(room.race.boats[guest.player.slot].pumpsLeft,3);
+  now+=50;tick();
+  for(const socket of [host,guest]){
+    const frame=socket.messages.findLast(message=>message.type==='frames').frames.at(-1);
+    assert.equal(frame.boats[host.player.slot].pumpsLeft,2);
+    assert.ok(frame.boats[host.player.slot].pumpRemaining>0);
+  }
   send(host, {type: 'windSettings', settings: standard});
   assert.deepEqual(room.windSettings, standard);
   assert.deepEqual(room.race.windSettings, practice);

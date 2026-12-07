@@ -96,6 +96,7 @@ function snapshot(race) {
     order: race.rankedBoats().map(boat => race.boats.indexOf(boat)),
     boats: race.boats.map(boat => ({
       x: boat.x, y: boat.y, side: boat.side, heading: boat.heading, localWind: boat.localWind,
+      pumpsLeft: boat.pumpsLeft, pumpRemaining: boat.pumpRemaining,
       displayHeading: boat.displayHeading, leg: boat.leg, turning: boat.turning,
       markRoute: Boolean(boat.markRoute), finishAssist: boat.finishAssist,
       starboardCall: boat.starboardCall,
@@ -254,6 +255,8 @@ sockets.on('connection', socket => {
       publishRoom(room);
     } else if (message.type === 'maneuver' && room.phase === 'racing' && message.raceId === room.raceId) {
       room.race.maneuver(room.race.boats[player.slot]);
+    } else if (message.type === 'pump' && room.phase === 'racing' && message.raceId === room.raceId && player.raceId === room.raceId) {
+      room.race.pump(room.race.boats[player.slot]);
     } else if (message.type === 'begin' && room.phase === 'staging' &&
                room.host === player.slot && message.raceId === room.raceId) {
       startRace(room);

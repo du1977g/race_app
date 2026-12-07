@@ -55,7 +55,7 @@ const vectorWindParameters=Object.freeze({
  meanSpeed:{label:'平均風速',unit:'m/s',min:0,max:20,step:.1,value:6},
  directionVariation:{label:'局所的な風向変動（±）',unit:'度',min:0,max:45,step:1,value:30},
  speedVariation:{label:'局所的な風速変動（±）',unit:'%',min:0,max:90,step:1,value:30},
- spatialScale:{label:'空間変動スケール',unit:'m',min:25,max:500,step:5,value:100},
+ spatialScale:{label:'空間変動スケール',unit:'m',min:25,max:500,step:5,value:200},
  timeScale:{label:'時間変動スケール',unit:'秒',min:10,max:300,step:5,value:60},
  advectionSpeed:{label:'風下への移流速度',unit:'m/s',min:0,max:10,step:.1,value:2},
  updateHz:{label:'風データの更新頻度',unit:'Hz',min:1,max:30,step:1,value:10},
@@ -234,9 +234,20 @@ const direction=tactics.followStartTack?-boat.startTack:1;
 const x=limit(markApproach.left+direction*tactics.offset*aspect*spread,.12,.88);
 return {x,y:Math.min(markApproach.y,boat.y-.14),progress};
 }
+function upwindAngle(boat){return closeHauledAngle-(boat.pumpRemaining>0?5:0);}
+function pump(boat){
+if(!boats.includes(boat)||countdownWindTime!==null||raceEnded(boat)||boat.pumpRemaining>0||!(boat.pumpsLeft>0))return false;
+boat.pumpsLeft--;boat.pumpRemaining=3;return true;
+}
+function maybePumpCpu(boat){
+if(boat.human||raceEnded(boat)||boat.turning||boat.markRoute||boat.finishAssist||boat.pumpRemaining>0)return;
+const progress=(startLineY-boat.y)/(startLineY-markApproach.y);
+// Save one boost for each phase: start, middle of the upwind leg, and downwind.
+if((boat.pumpsLeft===3&&t>=1)||(boat.pumpsLeft===2&&(progress>=.5||boat.leg==='downwind'))||(boat.pumpsLeft===1&&boat.leg==='downwind'))pump(boat);
+}
 function sailingHeading(boat,side=boat.side){
 const local=boat.localWind?signedDirection(boat.localWind.direction):wind;
-const bearing=boat.leg==='downwind'?local+180+side*downwindAngle:local-side*closeHauledAngle;
+const bearing=boat.leg==='downwind'?local+180+side*downwindAngle:local-side*upwindAngle(boat);
 return bearing*Math.PI/180;
 }
 function beginTurn(boat){
@@ -274,7 +285,7 @@ if((Math.max(projected,opposite)<targetX||Math.min(projected,opposite)>targetX)&
 if(boat.y<markApproach.y+.12){
   const desired=Math.atan2((targetX-boat.x)/aspect,boat.y-targetY);
   const relative=signedDirection(desired*180/Math.PI-wind);
-  if(Math.abs(relative)>=closeHauledAngle&&Math.sign(relative)===-boat.side)return desired;
+  if(Math.abs(relative)>=upwindAngle(boat)&&Math.sign(relative)===-boat.side)return desired;
   return heading;
 }
 if(t-state.lastTackAt+1e-9<profile.minTackSeconds)return heading;
@@ -324,7 +335,7 @@ for(const side of [boat.side,-boat.side]){
 const sign=downwind?side:-side;
 const forwardLimit=90-sign*wind;
 const maximum=downwind?Math.min(90,forwardLimit-.1):forwardLimit;
-const offset=limit(desired*sign,downwind?downwindAngle:closeHauledAngle,maximum);
+const offset=limit(desired*sign,downwind?downwindAngle:upwindAngle(boat),maximum);
 const angle=(center+sign*offset)*Math.PI/180;
 const forward=Math.cos(angle)*Math.sign(dy);
 const miss=forward>1e-8?Math.abs(interceptAt(boat,angle,y,aspect)-target):Infinity;
@@ -404,7 +415,7 @@ boat.windTackFor=0;
 if(boat.turning){advanceTurn(boat,dt);return boat.heading;}
 const desired=Math.atan2((target.x-boat.x)/aspect,boat.y-target.y);
 const relative=((desired*180/Math.PI-wind+540)%360)-180;
-if(Math.abs(relative)>=closeHauledAngle&&Math.sign(relative)===-boat.side)bearing=desired;
+if(Math.abs(relative)>=upwindAngle(boat)&&Math.sign(relative)===-boat.side)bearing=desired;
 }
 boat.heading=bearing;
 return bearing;
@@ -422,7 +433,7 @@ const along=Math.atan2(direction*line.dx,-direction*line.dy);
 const center=(wind+(downwind?180:0))*Math.PI/180;
 const relative=Math.atan2(Math.sin(along-center),Math.cos(along-center));
 const sailable=downwind?Math.abs(relative)>=downwindAngle*Math.PI/180&&Math.abs(relative)<=Math.PI/2&&Math.cos(along)<0:
-  Math.abs(relative)>=closeHauledAngle*Math.PI/180&&Math.cos(along)>0;
+  Math.abs(relative)>=upwindAngle(boat)*Math.PI/180&&Math.cos(along)>0;
 const side=(downwind?1:-1)*Math.sign(relative);
 const progress=(targetX-x)*Math.sin(along)-(targetY-y)*Math.cos(along);
 if(!boat.turning&&sailable&&progress>1e-7&&side===boat.side)return along;
@@ -579,7 +590,7 @@ const motions=boats.map(boat=>{
 updateLocalWind(boat);
 wind=boat.localWind?signedDirection(boat.localWind.direction):meanWind;
 speed=boat.localWind?.speed??meanSpeed;
-const velocity=.0334*(speed/(vectorField?6:12));
+const velocity=.0334*(speed/(vectorField?6:12))*(boat.pumpRemaining>0?(boat.leg==='downwind'?1.1:1.2):1);
 if(vectorField&&options.cpuProfiles&&!raceEnded(boat))observeWind(boat);
 const previousHeading=boat.displayHeading??boat.heading??sailingHeading(boat);
 const wasTacking=boat.turning&&boat.leg==='upwind';
@@ -631,7 +642,7 @@ function resetBoats(){
 t=0;
 observedWind=[];
 boats.forEach(b=>{b.cpuState=null;delete b.localWind;delete b.observedWind;});
-boats.forEach(b=>{b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.displayHeading=null;b.finishAssist=false;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.tackCooldown=0;b.windTackFor=0;});
+boats.forEach(b=>{b.pumpsLeft=3;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.displayHeading=null;b.finishAssist=false;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.tackCooldown=0;b.windTackFor=0;});
 }
 
 function prepare(aspect,windOptions={}){
@@ -653,15 +664,20 @@ updateWind();
 for(const boat of boats){updateLocalWind(boat);boat.heading=sailingHeading(boat);boat.displayHeading=null;}
 }
 function step(time,dt,width,height){
+// Split a step at effect expiry so speed and angle last exactly three game seconds.
+const expiry=Math.min(...boats.filter(b=>b.pumpRemaining>0).map(b=>b.pumpRemaining));
+if(expiry<dt-1e-9){step(time-dt+expiry,expiry,width,height);step(time,dt-expiry,width,height);return;}
 t=time;countdownWindTime=null;
 updateWind();
 if(!vectorField&&options.cpuProfiles&&dt>0)observeWind();
+if(dt>0)boats.forEach(maybePumpCpu);
 advanceFleet(dt,width,height);
+for(const boat of boats){boat.pumpRemaining=Math.max(0,(boat.pumpRemaining??0)-dt);if(boat.pumpRemaining<1e-9||raceEnded(boat))boat.pumpRemaining=0;}
 }
 function maneuverBlocked(boat){
 return raceEnded(boat)||boat.turning||Boolean(boat.markRoute)||boat.finishAssist;
 }
-return {boats,markApproach,rankedBoats,raceEnded,prepare,advanceCountdown,step,randomizeStartPositions,localWindSpeed,windAt,
+return {boats,markApproach,pump,rankedBoats,raceEnded,prepare,advanceCountdown,step,randomizeStartPositions,localWindSpeed,windAt,
   get windTime(){return countdownWindTime??t;},
   get windDescriptor(){return {seed:windSeed,settings:{...activeWindSettings,vector:validateVectorWind(activeWindSettings.vector)},world:{...world}};},
   setWindDescriptor(descriptor){
@@ -673,7 +689,7 @@ return {boats,markApproach,rankedBoats,raceEnded,prepare,advanceCountdown,step,r
   maneuverBlocked,maneuver(boat){return !maneuverBlocked(boat)&&beginTurn(boat);},
   get time(){return t;},get wind(){return normalizeDirection(wind);},get speed(){return speed;},
   get windSettings(){return {...activeWindSettings,...(activeWindSettings.vector?{vector:{...activeWindSettings.vector}}:{})};},get windSeed(){return windSeed;},get windPhases(){return {...windPhases};},
-  setViewState(state){t=state.time;wind=signedDirection(state.wind);speed=state.speed;countdownWindTime=state.windTime??null;}
+  setViewState(state){t=state.time;wind=signedDirection(state.wind);speed=state.speed;countdownWindTime=state.windTime<0?state.windTime:null;}
 };
 }
 Object.assign(exports,{createRace,onlineCourse,startLineY,startLineLeft,startLineRight,
