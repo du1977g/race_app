@@ -1,0 +1,17 @@
+services:
+  course-race:
+    build: .
+    ports:
+      - "${COURSE_RACE_BIND:-127.0.0.1}:${COURSE_RACE_PORT:-18080}:8080"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

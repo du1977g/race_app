@@ -1,0 +1,23 @@
+[Unit]
+Description=Course Race multiplayer server
+After=network.target
+
+[Service]
+Type=simple
+User=course-race
+Group=course-race
+WorkingDirectory=/opt/course-race/current
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=18080
+ExecStart=/usr/bin/node /opt/course-race/current/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

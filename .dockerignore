@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!server.js
+!race-engine.js
+!scoring.js
+!online.js
+!version.js
+!index.html
+!wind-renderer.js
+!images/
+!images/**

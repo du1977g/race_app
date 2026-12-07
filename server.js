@@ -5,7 +5,8 @@ const {readFile} = require('node:fs/promises');
 const {randomBytes} = require('node:crypto');
 const {join} = require('node:path');
 const {WebSocket, WebSocketServer} = require('ws');
-const {createRace, onlineCourse} = require('./race-engine');
+const {createRace, onlineCourse, countdownSeconds, defaultWindSettings, validateWindSettings} = require('./race-engine');
+const {createSeries, recordRace} = require('./scoring');
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -13,11 +14,16 @@ const assets = new Map([
   ['/version.js', ['version.js', 'text/javascript; charset=utf-8']],
   ['/race-engine.js', ['race-engine.js', 'text/javascript; charset=utf-8']],
   ['/online.js', ['online.js', 'text/javascript; charset=utf-8']],
-  ['/icon.png', ['icon.png', 'image/png']],
+  ['/scoring.js', ['scoring.js', 'text/javascript; charset=utf-8']],
+  ['/wind-renderer.js', ['wind-renderer.js', 'text/javascript; charset=utf-8']],
+  ['/images/icon.png', ['images/icon.png', 'image/png']],
+  ['/images/cpu.png', ['images/cpu.png', 'image/png']],
+  ['/images/online.png', ['images/online.png', 'image/png']],
 ]);
 const rooms = new Map();
 const seatCount = 5;
 const graceMs = 30_000;
+const registrationMs = 3 * 60_000;
 const tickMs = 50;
 const raceLimit = 300;
 
@@ -72,26 +78,27 @@ function members(room) {
 
 function publishRoom(room) {
   const players = members(room).map(([player, slot]) => ({
-    slot, name: player.name, ready: player.ready,
+    slot, name: player.name,
     connected: Boolean(player.socket), host: player.slot === room.host,
   }));
   for (const [player] of members(room)) {
     send(player.socket, {
       type: 'room', code: room.code, slot: player.slot, phase: room.phase,
       players, raceId: room.raceId, inRace: player.raceId === room.raceId, countdownMs: Math.max(0, (room.startAt ?? 0) - Date.now()),
+      series: room.series, windSettings: room.windSettings, registrationDeadline: room.registrationDeadline,
     });
   }
 }
 
 function snapshot(race) {
   return {
-    time: race.time, wind: race.wind, speed: race.speed,
+    time: race.time, wind: race.wind, speed: race.speed, windTime: race.windTime,
     order: race.rankedBoats().map(boat => race.boats.indexOf(boat)),
     boats: race.boats.map(boat => ({
-      x: boat.x, y: boat.y, side: boat.side, heading: boat.heading,
+      x: boat.x, y: boat.y, side: boat.side, heading: boat.heading, localWind: boat.localWind,
       displayHeading: boat.displayHeading, leg: boat.leg, turning: boat.turning,
       markRoute: Boolean(boat.markRoute), finishAssist: boat.finishAssist,
-      jibeAvailableAt: boat.jibeAvailableAt, starboardCall: boat.starboardCall,
+      starboardCall: boat.starboardCall,
       finishAt: boat.finishAt, missedFinish: boat.missedFinish, retired: boat.retired,
     })),
   };
@@ -99,7 +106,7 @@ function snapshot(race) {
 
 function sendFrames(room, socket, from) {
   send(socket, {
-    type: 'frames', raceId: room.raceId, from,
+    type: 'frames', raceId: room.raceId, from, windSeed: room.race.windSeed, windField: room.race.windDescriptor,
     mark: room.race.markApproach.left, names: room.names,
     frames: room.frames.slice(from),
   });
@@ -117,7 +124,6 @@ function disconnect(socket, leaving = false) {
   const {room, player} = socket;
   if (!player || player.socket !== socket) return;
   player.socket = null;
-  player.ready = false;
   player.expires = Date.now() + graceMs;
   if (leaving) {
     if (room.phase === 'countdown' || room.phase === 'racing') {
@@ -147,26 +153,32 @@ function joinRoom(socket, message) {
 
   const name = typeof message.name === 'string' ? message.name.trim() : '';
   if (!name || [...name].length > 16 || /[\p{Cc}\p{Cf}]/u.test(name)) {
-    return send(socket, {type: 'error', message: '表示名を1〜16文字で入力してください。'});
+    return send(socket, {type: 'error', message: '自艇の名前を1〜16文字で入力してください。'});
   }
 
   let room = rooms.get(code);
   if (message.type === 'create') {
     if (rooms.size >= 50) return send(socket, {type: 'error', message: '現在ルームが満室です。'});
+    let windSettings;
+    try { windSettings = validateWindSettings(message.windSettings ?? defaultWindSettings); }
+    catch { return send(socket, {type: 'error', message: '風の設定が範囲外です。'}); }
     let newCode;
     do {
       newCode = randomBytes(4).toString('hex').toUpperCase();
     } while (rooms.has(newCode));
-    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0};
+    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, registrationDeadline: Date.now() + registrationMs};
     rooms.set(newCode, room);
   }
   if (!room) return send(socket, {type: 'error', message: 'ルームが見つかりません。'});
+  if (Date.now() >= room.registrationDeadline) {
+    return send(socket, {type: 'error', message: '参加受付はルーム作成から3分で終了しました。新しいルームを作成してください。'});
+  }
   if (room.phase !== 'lobby' && room.phase !== 'results') {
     return send(socket, {type: 'error', message: 'レース中です。終了後に参加できます。'});
   }
   const slot = room.seats.indexOf(null);
   if (slot < 0) return send(socket, {type: 'error', message: 'このルームは満員です。'});
-  const player = {slot, socket, name, token: randomBytes(24).toString('hex'), ready: false};
+  const player = {slot, socket, name, id: randomBytes(12).toString('hex'), token: randomBytes(24).toString('hex')};
   room.seats[slot] = player;
   attach(socket, room, player);
 }
@@ -179,24 +191,31 @@ function attach(socket, room, player) {
   if (room.race) sendFrames(room, socket, 0);
 }
 
-function startRace(room) {
+function startRace(room, staging = false) {
   const players = members(room);
-  if (players.length < 2 || players.some(([player]) => !player.ready || !player.socket)) return;
+  if (players.length < 2 || players.some(([player]) => !player.socket)) return;
 
-  const race = createRace();
+  const prepared = room.phase === 'staging';
+  const course = prepared ? {...room.race.markApproach} : null;
+  const race = prepared ? room.race : createRace({windSettings: room.windSettings});
   room.race = race;
-  room.raceId++;
+  if (!prepared) room.raceId++;
   room.names = race.boats.map((boat, slot) => room.seats[slot]?.name ?? boat.name);
+  room.entrants = race.boats.map((boat, slot) => ({
+    id: room.seats[slot]?.id ?? 'cpu-' + slot,
+    name: room.seats[slot]?.name ?? boat.name + ' (CPU)',
+    color: boat.color,
+  }));
   for (const [player, slot] of players) {
-    player.ready = false;
     player.raceId = room.raceId;
-    race.boats[slot].human = true;
   }
-  race.boats[0].human = Boolean(room.seats[0]);
-  race.randomizeStartPositions();
-  race.prepare(onlineCourse.height / onlineCourse.width);
-  room.phase = 'countdown';
-  room.startAt = Date.now() + 3000;
+  race.boats.forEach((boat, slot) => { boat.human = Boolean(room.seats[slot]); });
+  if (!prepared) race.randomizeStartPositions();
+  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings});
+  if (course) Object.assign(race.markApproach, course);
+  room.phase = staging ? 'staging' : 'countdown';
+  room.startAt = staging ? null : Date.now() + countdownSeconds * 1000;
+  room.lastCountdownFrameAt = Date.now();
   room.tick = 0;
   room.frames = [snapshot(race)];
   publishRoom(room);
@@ -228,13 +247,24 @@ sockets.on('connection', socket => {
     if (message.type === 'leave') {
       disconnect(socket, true);
       socket.close();
+    } else if (message.type === 'windSettings') {
+      if (room.host !== player.slot) return send(socket, {type: 'windSettingsError', message: '風の設定はホストのみ変更できます。'});
+      try { room.windSettings = validateWindSettings(message.settings); }
+      catch { return send(socket, {type: 'windSettingsError', message: '風の設定が範囲外です。'}); }
+      publishRoom(room);
     } else if (message.type === 'maneuver' && room.phase === 'racing' && message.raceId === room.raceId) {
       room.race.maneuver(room.race.boats[player.slot]);
+    } else if (message.type === 'begin' && room.phase === 'staging' &&
+               room.host === player.slot && message.raceId === room.raceId) {
+      startRace(room);
     } else if (room.phase === 'lobby' || room.phase === 'results') {
-      if (message.type === 'ready' && typeof message.ready === 'boolean') {
-        player.ready = message.ready;
+      if (message.type === 'resetResults' && room.host === player.slot) {
+        room.series = createSeries();
         publishRoom(room);
       } else if (message.type === 'start' && room.host === player.slot) {
+        startRace(room, room.phase === 'lobby');
+      } else if (message.type === 'rematch' && room.phase === 'results' &&
+                 room.host === player.slot && message.raceId === room.raceId) {
         startRace(room);
       }
     }
@@ -266,9 +296,17 @@ setInterval(() => {
       rooms.delete(room.code);
       continue;
     }
-    if (room.phase === 'countdown' && now >= room.startAt) {
-      room.phase = 'racing';
-      changed = true;
+    if (room.phase === 'countdown') {
+      room.race.advanceCountdown((now - room.startAt) / 1000 + countdownSeconds);
+      room.frames = [snapshot(room.race)];
+      if (now >= room.startAt) {
+        room.phase = 'racing';
+        changed = true;
+      }
+      if (room.phase === 'racing' || now - room.lastCountdownFrameAt >= 100) {
+        for (const [player] of members(room)) sendFrames(room, player.socket, 0);
+        room.lastCountdownFrameAt = now;
+      }
     }
     if (changed) publishRoom(room);
     if (room.phase !== 'racing') continue;
@@ -289,6 +327,7 @@ setInterval(() => {
       for (const [player] of members(room)) sendFrames(room, player.socket, from);
     }
     if (complete) {
+      recordRace(room.series, room.raceId, room.entrants, race.boats);
       room.phase = 'results';
       publishRoom(room);
     }

@@ -1,18 +1,25 @@
 'use strict';
 
-function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
-  const panel = document.getElementById('onlinePanel');
+function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, onWindSettingsError}) {
   const form = document.getElementById('roomForm');
   const name = document.getElementById('playerName');
-  const code = document.getElementById('roomCode');
+  const create = document.getElementById('roomCreate');
+  const formTitle = document.getElementById('roomFormTitle');
   const status = document.getElementById('roomStatus');
   const lobby = document.getElementById('roomLobby');
   const players = document.getElementById('roomPlayers');
-  const ready = document.getElementById('roomReady');
   const start = document.getElementById('roomStart');
   const invitation = document.getElementById('inviteLink');
   const storageKey = 'course-race-room';
   let socket, session, room, retry, pending, connected = false;
+  let invitedCode = null;
+
+  function setInvitation(roomCode) {
+    invitedCode = roomCode;
+    create.value = roomCode ? 'join' : 'create';
+    create.textContent = roomCode ? '参加する' : 'ルームを作る';
+    formTitle.textContent = roomCode ? 'ルームへの参加' : 'ルームの作成';
+  }
 
   function saveSession(value) {
     session = value;
@@ -35,26 +42,24 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
   function render() {
     lobby.hidden = !session;
     form.hidden = Boolean(session);
+    formTitle.hidden = Boolean(session);
     for (const button of form.querySelectorAll('button')) button.disabled = Boolean(pending);
     if (!room) return;
     const me = room.players.find(player => player.slot === room.slot);
     const waiting = room.phase === 'lobby' || room.phase === 'results';
-    ready.hidden = !waiting;
-    ready.disabled = !connected || !me;
-    ready.textContent = me?.ready ? '準備を取り消す' : '準備完了';
     start.hidden = !waiting || !me?.host;
     start.disabled = !connected || room.players.length < 2 ||
-      room.players.some(player => !player.ready || !player.connected);
+      room.players.some(player => !player.connected);
     start.textContent = room.phase === 'results' ? '再戦開始' : 'レース開始';
 
     invitation.value = inviteUrl(room.code).href;
-    document.getElementById('roomTitle').textContent = 'ルーム ' + room.code;
+    document.getElementById('roomTitle').textContent = 'ルーム ' + room.code + '（参加受付は作成から3分間）';
     players.replaceChildren(...room.players.map(player => {
       const item = document.createElement('li');
       const flags = [
         player.slot === room.slot && '自分',
         player.host && 'ホスト',
-        !player.connected ? '再接続待ち' : waiting && (player.ready ? '準備完了' : '準備中'),
+        !player.connected ? '再接続待ち' : waiting && '参加中',
       ].filter(Boolean);
       item.textContent = player.name + (flags.length ? '（' + flags.join('・') + '）' : '');
       return item;
@@ -72,8 +77,9 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
     const seconds = Math.max(1, Math.ceil((room.countdownUntil - performance.now()) / 1000));
     const message = phase === 'countdown' ? 'スタートまで ' + seconds + ' 秒' :
       phase === 'racing' ? 'レース中' :
-      phase === 'results' ? 'レース終了。準備完了を押すと再戦できます。' :
-      '2人以上が参加し、全員の準備が完了すると開始できます。';
+      phase === 'staging' ? 'ホストのレース開始を待っています。' :
+      phase === 'results' ? 'レース終了。ホストが「もう一度レース」を押すと再戦できます。' :
+      '2人以上が参加し、全員が接続していればホストが開始できます。';
     if (status.textContent !== message) {
       status.textContent = message;
       if (phase === 'countdown') onCountdown(seconds);
@@ -96,6 +102,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
       const url = new URL(location.href);
       url.searchParams.delete('room');
       history.replaceState(null, '', url);
+      setInvitation(null);
       onLeave();
     }
     status.textContent = message;
@@ -142,6 +149,9 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
         closeRoom('復帰期限が切れたか、ルームが終了しました。');
       } else if (message.type === 'error') {
         closeRoom(message.message);
+      } else if (message.type === 'windSettingsError') {
+        status.textContent = message.message;
+        onWindSettingsError?.(message.message);
       }
     });
     current.addEventListener('close', event => {
@@ -166,22 +176,23 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const type = event.submitter?.value ?? (code.value.trim() ? 'join' : 'create');
-    if (!name.value.trim() || (type === 'join' && !/^[\da-f]{8}$/i.test(code.value.trim()))) {
-      status.textContent = '表示名と、参加する場合は8桁のルームコードを入力してください。';
+    const type = invitedCode ? 'join' : 'create';
+    if (!name.value.trim()) {
+      status.textContent = '自艇の名前を入力してください。';
       return;
     }
-    connect({type, name: name.value.trim(), code: code.value.trim()});
-  });
-  ready.addEventListener('click', () => {
-    const me = room.players.find(player => player.slot === room.slot);
-    if (me) send({type: 'ready', ready: !me.ready});
+    connect({type, name: name.value.trim(), code: invitedCode ?? '',
+      ...(type === 'create' && getWindSettings ? {windSettings: getWindSettings()} : {})});
   });
   start.addEventListener('click', () => send({type: 'start'}));
-  document.getElementById('roomLeave').addEventListener('click', () => {
+  function leave() {
     send({type: 'leave'});
-    closeRoom('ルームから退出しました。');
-  });
+    closeRoom('');
+    const url = new URL(location.href);
+    url.searchParams.delete('room');
+    history.replaceState(null, '', url);
+    setInvitation(null);
+  }
   document.getElementById('copyInvite').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(invitation.value);
@@ -200,16 +211,18 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave}) {
 
   const invited = new URL(location.href).searchParams.get('room')?.toUpperCase();
   if (/^[\dA-F]{8}$/.test(invited ?? '')) {
-    panel.open = true;
-    code.value = invited;
+    setInvitation(invited);
   }
   try {
     const stored = JSON.parse(sessionStorage.getItem(storageKey));
     if (stored?.code === invited && stored?.token) {
-      panel.open = true;
       saveSession(stored);
       connect({type: 'resume', ...stored});
     }
   } catch {}
-  return {maneuver: raceId => send({type: 'maneuver', raceId})};
+  return {maneuver: raceId => send({type: 'maneuver', raceId}),
+    begin: raceId => send({type: 'begin', raceId}),
+    setWindSettings: settings => send({type: 'windSettings', settings}),
+    resetResults: () => send({type: 'resetResults'}),
+    rematch: raceId => send({type: 'rematch', raceId}), leave};
 }

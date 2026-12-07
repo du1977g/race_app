@@ -1,0 +1,221 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const {EventEmitter} = require('node:events');
+const {readFileSync} = require('node:fs');
+const {createRequire} = require('node:module');
+const {join} = require('node:path');
+const {test} = require('node:test');
+const vm = require('node:vm');
+const root = join(__dirname, '..');
+
+test('再戦ボタンは終了後のホストだけに表示し、接続状況を確認する', () => {
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  // Run the actual button rendering and eligibility functions against room states.
+  const source = html.slice(html.indexOf('function updateRaceButton()'), html.indexOf('function raceAction()'));
+  const buttons = {};
+  const context = vm.createContext({
+    $: id => buttons[id] ??= {}, ownBoat: () => ({}),
+    raceFrames: [], finished: true, replaying: false, replayPaused: false,
+    race: {maneuverBlocked: () => false}, raceEnded: () => false,
+    online: null, running: false, countingDown: false, spectating: false, t: 0, markApproach: {},
+  });
+  vm.runInContext(source, context);
+  const players = [{slot: 0, host: true, connected: true}, {slot: 1, host: false, connected: true}];
+  function render(phase, slot = 0, connected = true) {
+    context.online = {phase, slot, connected, players};
+    context.updateRaceButton();
+  }
+  render('results');
+  assert.equal(buttons.tack.textContent, 'レース終了');
+  assert.equal(buttons.rematch.hidden, false);
+  assert.equal(buttons.rematch.disabled, false);
+  render('results', 1);
+  assert.equal(buttons.rematch.hidden, true);
+  assert.equal(buttons.rematch.disabled, true);
+  for (const phase of ['lobby', 'staging', 'countdown', 'racing']) {
+    render(phase);
+    assert.equal(buttons.rematch.hidden, true);
+    assert.equal(buttons.rematch.disabled, true);
+  }
+  render('results', 0, false);
+  assert.equal(buttons.rematch.disabled, true);
+  players[1].connected = false;
+  render('results');
+  assert.equal(buttons.rematch.disabled, true);
+  players.pop();
+  render('results');
+  assert.equal(buttons.rematch.disabled, true);
+  context.online = null;
+  context.updateRaceButton();
+  assert.equal(buttons.rematch.hidden, true);
+});
+
+test('ホストの再戦操作で全員が準備の再操作なしに次のレースへ進む', () => {
+  const intervals = [];
+  let now = 0;
+  let sockets;
+  class SocketServer extends EventEmitter {
+    clients = new Set();
+    constructor() { super(); sockets = this; }
+  }
+  const localRequire = createRequire(join(root, 'server.js'));
+  const context = vm.createContext({
+    require: name => name === 'ws' ? {WebSocket: {OPEN: 1}, WebSocketServer: SocketServer} :
+      name === 'node:http' ? {createServer: () => ({on() {}, listen() {}})} : localRequire(name),
+    __dirname: root, process: {env: {}}, console,
+    Date: {now: () => now},
+    setInterval: (callback, ms) => { intervals.push({callback, ms}); return {unref() {}}; },
+  });
+  vm.runInContext(readFileSync(join(root, 'server.js'), 'utf8'), context);
+  function connect() {
+    const socket = new EventEmitter();
+    Object.assign(socket, {readyState: 1, bufferedAmount: 0, messages: [],
+      send(data) { this.messages.push(JSON.parse(data)); }});
+    sockets.emit('connection', socket);
+    return socket;
+  }
+  const send = (socket, message) => socket.emit('message', JSON.stringify(message));
+  const practice = {amplitude: 10, period: 10, irregularity: 0};
+  const difficult = {amplitude: 20, period: 30, irregularity: 100};
+  const standard = {amplitude: 15, period: 20, irregularity: 50};
+  const host = connect();
+  send(host, {type: 'create', name: 'Host', windSettings: practice});
+  send(host, {type: 'start'});
+  assert.equal(host.room.phase, 'lobby');
+  const guest = connect();
+  send(guest, {type: 'join', code: host.room.code, name: 'Guest'});
+  assert.deepEqual(host.room.windSettings, practice);
+  assert.deepEqual(guest.messages.findLast(message => message.type === 'room').windSettings, practice);
+  send(guest, {type: 'windSettings', settings: difficult});
+  assert.deepEqual(host.room.windSettings, practice);
+  assert.equal(guest.messages.at(-1).type, 'windSettingsError');
+  send(host, {type: 'windSettings', settings: {...standard, amplitude: 41}});
+  assert.deepEqual(host.room.windSettings, practice);
+  assert.equal(host.messages.at(-1).type, 'windSettingsError');
+  send(guest, {type: 'start'});
+  assert.equal(host.room.phase, 'lobby');
+  guest.player.socket = null;
+  send(host, {type: 'start'});
+  assert.equal(host.room.phase, 'lobby');
+  guest.player.socket = guest;
+  send(host, {type: 'start'});
+  const room = host.room;
+  const firstRaceId = room.raceId;
+  assert.equal(room.phase, 'staging');
+  const tick = intervals.find(timer => timer.ms === 50).callback;
+  const stagedFrame = JSON.stringify(room.frames[0]);
+  now = 5000;tick();
+  assert.equal(room.phase, 'staging');
+  assert.equal(JSON.stringify(room.frames[0]), stagedFrame);
+  send(guest, {type: 'begin', raceId: firstRaceId});
+  send(host, {type: 'begin', raceId: firstRaceId - 1});
+  send(host, {type: 'start'});
+  assert.equal(room.phase, 'staging');
+  guest.player.socket = null;
+  send(host, {type: 'begin', raceId: firstRaceId});
+  assert.equal(room.phase, 'staging');
+  guest.player.socket = guest;
+  // Changes on the course screen apply when the countdown is started.
+  send(host, {type: 'windSettings', settings: difficult});
+  send(host, {type: 'windSettings', settings: practice});
+  const course = {...room.race.markApproach};
+  const stagedPositions = room.frames[0].boats.map(boat => [boat.x, boat.y]);
+  send(host, {type: 'begin', raceId: firstRaceId});
+  assert.equal(room.phase, 'countdown');
+  assert.equal(room.raceId, firstRaceId);
+  assert.deepEqual({...room.race.markApproach}, course);
+  assert.deepEqual(room.frames[0].boats.map(boat => [boat.x, boat.y]), stagedPositions);
+  const countdownStart = now;
+  assert.deepEqual(room.race.windSettings, practice);
+  send(host, {type: 'windSettings', settings: difficult});
+  assert.deepEqual(room.windSettings, difficult);
+  assert.deepEqual(room.race.windSettings, practice);
+  assert.ok(room.frames[0].boats.every(boat => boat.side === 1));
+  const startPositions = room.frames[0].boats.map(boat => [boat.x, boat.y]);
+  for (const elapsed of [1000, 1999, 2999]) {
+    now = countdownStart + elapsed;
+    tick();
+    assert.equal(room.phase, 'countdown');
+    assert.equal(room.race.time, 0);
+    assert.deepEqual(room.frames[0].boats.map(boat => [boat.x, boat.y]), startPositions);
+    assert.ok(room.frames[0].boats.every(boat => boat.side === 1));
+    for (const socket of [host, guest]) {
+      const latest = socket.messages.findLast(message => message.type === 'frames');
+      assert.equal(latest.frames[0].time, 0);
+      assert.equal(latest.frames[0].wind, room.race.wind);
+    }
+  }
+  now = countdownStart + 3000;tick();
+  assert.equal(room.phase, 'racing');
+  assert.equal(room.race.time, 0);
+  send(host, {type: 'windSettings', settings: standard});
+  assert.deepEqual(room.windSettings, standard);
+  assert.deepEqual(room.race.windSettings, practice);
+  for (let step = 0; step < 6100 && room.phase !== 'results'; step++) {
+    now += 50;
+    tick();
+  }
+  assert.equal(room.phase, 'results');
+  assert.equal(room.series.races.length, 1);
+  assert.equal(room.series.entries.length, 5);
+  for (const socket of [host, guest]) {
+    assert.equal(socket.messages.findLast(message => message.type === 'room').series.races.length, 1);
+  }
+  send(guest, {type: 'resetResults'});
+  assert.equal(room.series.races.length, 1);
+  send(guest, {type: 'rematch', raceId: firstRaceId});
+  send(host, {type: 'rematch', raceId: firstRaceId - 1});
+  assert.equal(room.raceId, firstRaceId);
+  guest.player.socket = null;
+  send(host, {type: 'rematch', raceId: firstRaceId});
+  assert.equal(room.raceId, firstRaceId);
+  guest.player.socket = guest;
+  send(host, {type: 'rematch', raceId: firstRaceId});
+  assert.equal(room.phase, 'countdown');
+  assert.equal(room.raceId, firstRaceId + 1);
+  assert.deepEqual(room.race.windSettings, standard);
+  for (const socket of [host, guest]) {
+    const state = socket.messages.findLast(message => message.type === 'room');
+    assert.equal(state.phase, 'countdown');
+    assert.equal(state.raceId, room.raceId);
+    assert.equal(socket.messages.at(-1).type, 'frames');
+    assert.equal(socket.messages.at(-1).frames[0].time, 0);
+    assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.side === 1));
+  }
+  send(host, {type: 'rematch', raceId: firstRaceId});
+  assert.equal(room.raceId, firstRaceId + 1);
+  now += 3000;
+  tick();
+  assert.equal(room.phase, 'racing');
+  send(host, {type: 'resetResults'});
+  assert.equal(room.series.races.length, 1);
+  for (let step = 0; step < 6100 && room.phase !== 'results'; step++) {
+    now += 50;
+    tick();
+  }
+  assert.equal(room.series.races.length, 2);
+  assert.equal(room.series.entries.length, 5);
+  send(host, {type: 'resetResults'});
+  assert.equal(room.series.races.length, 0);
+  for (const socket of [host, guest]) {
+    assert.equal(socket.messages.findLast(message => message.type === 'room').series.races.length, 0);
+  }
+  // Resetting while looking at the previous race must not record it again.
+  tick();
+  assert.equal(room.series.races.length, 0);
+  // Registration closes at the exact three-minute boundary, without ending the room.
+  room.registrationDeadline = now + 1000;
+  now += 999;
+  const lateGuest = connect();
+  send(lateGuest, {type: 'join', code: room.code, name: 'Before deadline'});
+  assert.ok(lateGuest.messages.some(m => m.type === 'joined'));
+  now += 1;
+  const rejected = connect();
+  send(rejected, {type: 'join', code: room.code, name: 'After deadline'});
+  assert.ok(rejected.messages.some(m => m.type === 'error' && m.message.includes('3分')));
+  const resumed = connect();
+  lateGuest.close = () => {};
+  send(resumed, {type: 'resume', code: room.code, token: lateGuest.player.token});
+  assert.ok(resumed.messages.some(m => m.type === 'joined'));
+});

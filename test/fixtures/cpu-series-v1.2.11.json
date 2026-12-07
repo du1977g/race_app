@@ -1,0 +1,121 @@
+{
+  "version": "v1.2.11",
+  "raceCount": 31,
+  "seedStride": 101,
+  "cases": [
+    {
+      "preset": "practice",
+      "width": 1192,
+      "height": 500,
+      "seedBase": 712346,
+      "points": [
+        50.5,
+        89.5,
+        122,
+        74,
+        129
+      ],
+      "spread": 78.5,
+      "windSettings": {
+        "amplitude": 10,
+        "period": 15,
+        "irregularity": 25
+      }
+    },
+    {
+      "preset": "practice",
+      "width": 362,
+      "height": 360,
+      "seedBase": 712346,
+      "points": [
+        54.5,
+        93,
+        108,
+        78.5,
+        131
+      ],
+      "spread": 76.5,
+      "windSettings": {
+        "amplitude": 10,
+        "period": 15,
+        "irregularity": 25
+      }
+    },
+    {
+      "preset": "standard",
+      "width": 1192,
+      "height": 500,
+      "seedBase": 712346,
+      "points": [
+        41,
+        93,
+        134,
+        78.5,
+        118.5
+      ],
+      "spread": 93,
+      "windSettings": {
+        "amplitude": 20,
+        "period": 20,
+        "irregularity": 50
+      }
+    },
+    {
+      "preset": "standard",
+      "width": 362,
+      "height": 360,
+      "seedBase": 712346,
+      "points": [
+        42.5,
+        83,
+        133,
+        85.5,
+        121
+      ],
+      "spread": 90.5,
+      "windSettings": {
+        "amplitude": 20,
+        "period": 20,
+        "irregularity": 50
+      }
+    },
+    {
+      "preset": "difficult",
+      "width": 1192,
+      "height": 500,
+      "seedBase": 712346,
+      "points": [
+        77.5,
+        90.5,
+        113.5,
+        71,
+        112.5
+      ],
+      "spread": 42.5,
+      "windSettings": {
+        "amplitude": 30,
+        "period": 25,
+        "irregularity": 75
+      }
+    },
+    {
+      "preset": "difficult",
+      "width": 362,
+      "height": 360,
+      "seedBase": 712346,
+      "points": [
+        74.5,
+        90.5,
+        109.5,
+        82.5,
+        108
+      ],
+      "spread": 35,
+      "windSettings": {
+        "amplitude": 30,
+        "period": 25,
+        "irregularity": 75
+      }
+    }
+  ]
+}
