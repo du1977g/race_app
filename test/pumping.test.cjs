@@ -1,26 +1,34 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {createRace,signedDirection}=require('../race-engine');
-function setup(){
+const {createRace,signedDirection,validateBoatSettings}=require('../race-engine');
+function setup(boatSettings){
  const race=createRace({seed:42,windSettings:{amplitude:0,period:20,irregularity:0,vector:{meanSpeed:6,speedVariation:0,directionVariation:0,meanDirection:0}}});
- race.randomizeStartPositions();race.prepare(.75);
+ race.randomizeStartPositions();race.prepare(.75,{boatSettings});
  const boat=race.boats[0];
  race.boats.slice(1).forEach(b=>b.retired=true);
  Object.assign(boat,{x:.5,y:.7,human:true});
  race.step(0,0,640,480);
  return {race,boat};
 }
-test('パンピングは上り1.2倍・風上へ5度、下り1.1倍・角度を維持',()=>{
- for(const leg of ['upwind','downwind']){
-  const normal=setup(),boost=setup();
-  for(const {boat} of [normal,boost])boat.leg=leg;
-  assert.equal(boost.race.pump(boost.boat),true);
-  for(const {race} of [normal,boost])race.step(.05,.05,640,480);
-  const distance=b=>Math.hypot((b.x-.5)*640,(b.y-.7)*480);
-  assert.ok(Math.abs(distance(boost.boat)/distance(normal.boat)-(leg==='downwind'?1.1:1.2))<1e-8);
-  const difference=Math.abs(boost.boat.heading-normal.boat.heading)*180/Math.PI;
-  assert.ok(Math.abs(difference-(leg==='upwind'?5:0))<1e-8);
+test('パンピングは上り・下りに設定した増加率を適用し、上りだけ風上へ5度向く',()=>{
+ for(const [boatSettings,expected] of [[{pumpSpeedIncrease:10},1.1],[{},1.2],[{pumpSpeedIncrease:50},1.5]]){
+  for(const leg of ['upwind','downwind']){
+   const normal=setup(),boost=setup(boatSettings);
+   for(const {boat} of [normal,boost])boat.leg=leg;
+   assert.equal(boost.race.pump(boost.boat),true);
+   for(const {race} of [normal,boost])race.step(.05,.05,640,480);
+   const distance=b=>Math.hypot((b.x-.5)*640,(b.y-.7)*480);
+   assert.ok(Math.abs(distance(boost.boat)/distance(normal.boat)-expected)<1e-8);
+   const difference=Math.abs(boost.boat.heading-normal.boat.heading)*180/Math.PI;
+   assert.ok(Math.abs(difference-(leg==='upwind'?5:0))<1e-8);
+  }
+ }
+});
+test('艇速増加率は10〜50の整数を受け付ける',()=>{
+ assert.equal(validateBoatSettings({pumpSpeedIncrease:31}).pumpSpeedIncrease,31);
+ for(const pumpSpeedIncrease of [9,50.5,51,20.5]){
+  assert.throws(()=>validateBoatSettings({pumpSpeedIncrease}),RangeError);
  }
 });
 test('3秒で終了し重複発動不可、3回制限と次レースのリセット',()=>{

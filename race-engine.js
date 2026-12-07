@@ -151,6 +151,7 @@ return normalizeDirection(center+amplitude*((1-r)*Math.sin(2*Math.PI*time/period
 }
 const boatParameters=Object.freeze({
   pumpCount:Object.freeze({label:'パンピング回数',min:1,max:8,step:1,value:3,unit:'回'}),
+  pumpSpeedIncrease:Object.freeze({label:'パンピング時の艇速増加率',min:10,max:50,step:1,value:20,unit:'%'}),
   upwindAngle:Object.freeze({label:'上りの角度（風上から）',min:30,max:75,step:1,value:55,unit:'度'}),
   downwindAngle:Object.freeze({label:'下りの角度（風下から）',min:5,max:60,step:1,value:30,unit:'度'}),
   tackSeconds:Object.freeze({label:'タックの所要時間',min:.1,max:5,step:.1,value:1,unit:'秒'}),
@@ -627,7 +628,8 @@ const motions=boats.map(boat=>{
 updateLocalWind(boat);
 wind=boat.localWind?signedDirection(boat.localWind.direction):meanWind;
 speed=boat.localWind?.speed??meanSpeed;
-const velocity=.0334*(speed/(vectorField?6:12))*(boat.pumpRemaining>0?(boat.leg==='downwind'?1.1:1.2):1);
+const pumpMultiplier=boat.pumpRemaining>0?1+boatSettings.pumpSpeedIncrease/100:1;
+const velocity=.0334*(speed/(vectorField?6:12))*pumpMultiplier;
 if(vectorField&&options.cpuProfiles&&!raceEnded(boat))observeWind(boat);
 const previousHeading=boat.displayHeading??boat.heading??sailingHeading(boat);
 const turnRemaining=boat.turning?(1-boat.turnElapsed)*turnDuration(boat):0;

@@ -193,7 +193,7 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId);
   guest.player.socket = guest;
-  const boatSettings = {...defaultBoatSettings, pumpCount: 8, tackSeconds: 1.5};
+  const boatSettings = {...defaultBoatSettings, pumpCount: 8, pumpSpeedIncrease: 50, tackSeconds: 1.5};
   send(host, {type: 'windSettings', settings: standard, boatSettings});
   assert.deepEqual(room.race.boatSettings, defaultBoatSettings);
   assert.deepEqual(guest.messages.at(-1).boatSettings, boatSettings);
