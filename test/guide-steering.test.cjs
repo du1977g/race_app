@@ -182,6 +182,12 @@ for (const profiled of [false, true]) test('風向変化・CPU操舵・回航中
           let before = previous[index];
           const x = boat.x * w, y = boat.y * h;
           assert.ok(Number.isFinite(x) && Number.isFinite(y));
+          if (boat.leg === 'upwind' && !boat.markRoute) {
+            const boundary = x < lines[0].x ? lines[0] : lines[1];
+            const boundaryY = boundary.y + (x - boundary.x) * boundary.dy / boundary.dx;
+            assert.ok(y >= boundaryY - 1e-6,
+              `${w}x${h}, seed ${seed}, ${boat.name}, step ${step}: bypassed rounding at a guide endpoint`);
+          }
           // A rounding tick can pass multiple curve corners; check every actual
           // subsegment, including the guide endpoint, rather than its shortcut.
           for (const point of boat.trail.slice(before.trailLength)) {

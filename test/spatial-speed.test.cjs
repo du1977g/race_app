@@ -5,10 +5,14 @@ const {createSimplexNoise,createVectorWindField,createRace,defaultVectorWind,vec
 const settings=vector=>({amplitude:20,period:20,irregularity:50,vector});
 
 test('初期値と各設定の範囲・型を検証する',()=>{
- assert.equal(defaultVectorWind.meanSpeed,6);assert.equal(defaultVectorWind.directionVariation,30);assert.equal(defaultVectorWind.speedVariation,30);
- assert.equal(defaultVectorWind.spatialScale,200);assert.equal(defaultVectorWind.timeScale,60);assert.equal(defaultVectorWind.advectionSpeed,2);assert.equal(defaultVectorWind.updateHz,10);
+ assert.equal(defaultVectorWind.meanSpeed,9);assert.equal(defaultVectorWind.directionVariation,30);assert.equal(defaultVectorWind.speedVariation,30);
+ assert.equal(defaultVectorWind.spatialScale,200);assert.equal(defaultVectorWind.timeScale,60);
+ const fixed={advectionSpeed:4,updateHz:10,ouSigma:8,ouReturnTime:60};
+ for(const [key,value] of Object.entries(fixed))assert.equal(defaultVectorWind[key],value);
  for(const [key,p] of Object.entries(vectorWindParameters))for(const value of [NaN,Infinity,'1',null,p.min-1,p.max+1])assert.throws(()=>validateWindSettings(settings({[key]:value})),RangeError);
- assert.throws(()=>validateWindSettings(settings({updateHz:2.5})),RangeError);
+ const saved={meanSpeed:8,advectionSpeed:0,updateHz:2.5,ouSigma:0,ouReturnTime:100};
+ assert.deepEqual(validateWindSettings(settings(saved)).vector,{...defaultVectorWind,meanSpeed:8,...fixed});
+ assert.deepEqual(createVectorWindField(42,saved).config,{...defaultVectorWind,meanSpeed:8,...fixed});
  assert.throws(()=>validateWindSettings(settings(null)),RangeError);
  assert.throws(()=>createVectorWindField(-1),RangeError);
 });
@@ -18,7 +22,7 @@ test('Simplexベクトル場は空間・時間に連続し、風速と局所偏�
  assert.notEqual(noise(.2,.3,.4),createSimplexNoise(43)(.2,.3,.4));
  for(let t=-3;t<=300;t+=.5)for(const x of [10,200,500]){
   const a=field.sample(x,300,t),b=field.sample(x+1e-5,300,t+1e-5);
-  assert.ok(a.speed>=4.2-1e-9&&a.speed<=7.8+1e-9);
+  assert.ok(a.speed>=6.3-1e-9&&a.speed<=11.7+1e-9);
   assert.ok(Math.abs(signedDirection(a.direction-field.mean(t).direction))<=30.01);
   assert.ok(Math.abs(a.speed-b.speed)<.001);assert.ok(Math.abs(signedDirection(a.direction-b.direction))<.01);
   assert.ok(Math.abs(Math.hypot(a.vx,a.vy)-a.speed)<1e-10);
@@ -27,30 +31,29 @@ test('Simplexベクトル場は空間・時間に連続し、風速と局所偏�
  assert.notDeepEqual(field.sample(100,100,10),field.sample(300,300,10));
 });
 
-test('一定の平均風向では模様が風下へ指定したm/sで移流する',()=>{
- // A huge evolution time is not needed: compare z at the same instant after
- // compensating advection against an otherwise identical zero-advection field.
- const moving=createVectorWindField(42,{ouSigma:0,meanDirection:0,advectionSpeed:2});
- const fixed=createVectorWindField(42,{ouSigma:0,meanDirection:0,advectionSpeed:0});
- for(const time of [0,10,60]){
-  const distance=(time+3)*2;
-  const a=moving.sample(250,200+distance,time),b=fixed.sample(250,200,time);
-  assert.ok(Math.abs(a.speed-b.speed)<1e-10);assert.ok(Math.abs(signedDirection(a.direction-b.direction))<1e-9);
+test('模様は各更新間隔で平均風向の風下へ4 m/sで移流する',()=>{
+ const field=createVectorWindField(42,{meanDirection:30});
+ for(const time of [-3,0,10,60]){
+  const a=field.mean(time),b=field.mean(time+.1);
+  const radians=(a.direction+b.direction)*Math.PI/360;
+  assert.ok(Math.abs(b.x-a.x+Math.sin(radians)*.4)<1e-9);
+  assert.ok(Math.abs(b.y-a.y-Math.cos(radians)*.4)<1e-9);
  }
- const east=createVectorWindField(42,{ouSigma:0,meanDirection:30,advectionSpeed:2});
- const still=createVectorWindField(42,{ouSigma:0,meanDirection:30,advectionSpeed:0});
- const d=26,rad=Math.PI/6;
- const a=east.sample(250-Math.sin(rad)*d,200+Math.cos(rad)*d,10),b=still.sample(250,200,10);
- assert.ok(Math.abs(a.speed-b.speed)<1e-10);
 });
 
-test('OUは同じシードで再現でき、無変動設定では一定のベクトルになる',()=>{
- const fixed=createVectorWindField(42,{ouSigma:0,directionVariation:0,speedVariation:0,meanDirection:0});
- for(const time of [-3,0,1,50,300])assert.deepEqual(fixed.sample(100,200,time),{direction:0,speed:6,vx:-0,vy:6});
+test('OUは同じシードで再現でき、局所変動を0にすると場の風向・風速が位置によらない',()=>{
+ const uniform=createVectorWindField(42,{directionVariation:0,speedVariation:0});
+ for(const time of [-3,0,1,50,300]){
+  const sample=uniform.sample(100,200,time);
+  assert.deepEqual(sample,uniform.sample(300,400,time));
+  assert.equal(sample.speed,9);
+  assert.ok(Math.abs(signedDirection(sample.direction-uniform.mean(time).direction))<1e-9);
+ }
  const a=createVectorWindField(42),b=createVectorWindField(42);
  for(const time of [300,0,12.5,-3,0])assert.deepEqual(a.mean(time),b.mean(time));
  assert.notEqual(a.mean(0).direction,a.mean(60).direction);
- const calm=createVectorWindField(42,{meanSpeed:0});assert.equal(calm.sample(100,200,20).speed,0);
+ const minimumWind=createVectorWindField(42,{meanSpeed:1,speedVariation:0});
+ assert.equal(minimumWind.sample(100,200,20).speed,1);
 });
 
 test('各艇は同じ場の局所風に対して55度で進み、局所風速が艇速へ反映される',()=>{
@@ -70,6 +73,7 @@ test('各艇は同じ場の局所風に対して55度で進み、局所風速が
 test('物理座標・設定・シード・時刻の配信でオンラインとリプレイの場を復元する',()=>{
  const server=createRace({seed:123,windSettings:settings({meanSpeed:8,updateHz:5})}),client=createRace();
  server.prepare(.75,{width:1000,height:750});client.setWindDescriptor(JSON.parse(JSON.stringify(server.windDescriptor)));
+ assert.equal(server.windDescriptor.settings.vector.updateHz,10);
  for(const time of [-3,-1,0,10,120,4]){
   if(time<0)server.advanceCountdown(time+3);else server.step(time,0,1000,750);
   client.setViewState({time:server.time,wind:server.wind,speed:server.speed,windTime:server.windTime});

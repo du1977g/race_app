@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {test}=require('node:test');
-const {createRace}=require('../race-engine');
+const {createRace,signedDirection}=require('../race-engine');
 function setup(){
- const race=createRace({seed:42,windSettings:{amplitude:0,period:20,irregularity:0,vector:{meanSpeed:6,speedVariation:0,directionVariation:0,meanDirection:0,ouSigma:0}}});
+ const race=createRace({seed:42,windSettings:{amplitude:0,period:20,irregularity:0,vector:{meanSpeed:6,speedVariation:0,directionVariation:0,meanDirection:0}}});
  race.randomizeStartPositions();race.prepare(.75);
  const boat=race.boats[0];
  race.boats.slice(1).forEach(b=>b.retired=true);
@@ -42,7 +42,24 @@ test('効果の終了をまたぐ時間刻みでも3秒で戻る',()=>{
  const {race,boat}=setup();race.pump(boat);boat.pumpRemaining=.02;
  race.step(.05,.05,640,480);
  assert.equal(boat.pumpRemaining,0);
- assert.ok(Math.abs(Math.abs(boat.heading)*180/Math.PI-55)<1e-8);
+ const relative=signedDirection(boat.heading*180/Math.PI-boat.localWind.direction);
+ assert.ok(Math.abs(Math.abs(relative)-55)<1e-8);
+});
+
+test('各レースに設定した1回または8回までパンピングできる',()=>{
+ const {race,boat}=setup();
+ for(const pumpCount of [1,8]){
+  race.prepare(.75,{boatSettings:{pumpCount}});
+  race.boats.slice(1).forEach(other=>{other.retired=true;});
+  race.step(0,0,640,480);
+  for(let use=0;use<pumpCount;use++){
+   Object.assign(boat,{x:.5,y:.7});
+   assert.equal(race.pump(boat),true);
+   assert.equal(boat.pumpsLeft,pumpCount-use-1);
+   race.step((use+1)*3,3,0,0);
+  }
+  assert.equal(race.pump(boat),false);
+ }
 });
 
 test('CPU対戦の画面同期後もクリックで発動し、3秒後に再使用できる',()=>{

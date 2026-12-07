@@ -25,7 +25,7 @@ body{background:linear-gradient(145deg,#ffffff,#edf5ff);color:var(--white)}.logo
 .online-panel form,.room-controls,.invite-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-top:8px}
 .online-panel [hidden]{display:none}
 .online-panel input{display:block;width:min(100%,20rem);padding:8px;border:1px solid #96bce8;border-radius:6px;font:inherit}
-.invite-controls{flex-direction:column;align-items:flex-start}.invite-controls label{width:100%}
+.invite-controls label{width:100%}
 .online-panel label{max-width:100%;font-size:13px}
 .online-panel button:disabled{opacity:.45;cursor:default;transform:none}
 .online-panel p,.online-panel ul{margin:8px 0;font-size:13px}
@@ -56,6 +56,11 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 @media(max-width:600px){.home{margin:28px auto}.mode-options{gap:14px}}
 .results-view{padding:20px;background:#fff;border:1px solid var(--line);border-radius:14px}.results-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.results-toolbar h2{margin:0 auto 0 0}.results-view p{font-size:13px;line-height:1.8;color:var(--muted)}.results-scroll{overflow-x:auto;margin-top:16px}.results-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}.results-table caption{text-align:left;padding-bottom:10px;font-weight:700}.results-table th,.results-table td{padding:12px;text-align:center;border-bottom:1px solid var(--line)}.results-table th:nth-child(2),.results-table td:nth-child(2){text-align:center}.results-table td.excluded{color:var(--muted);text-decoration:line-through}.results-table td.net{font-weight:800;color:var(--aqua)}.results-link{width:100%;min-height:44px}.results-toolbar button:disabled{opacity:.45;cursor:default}
 .wind-setting-help{appearance:none;background:none;border:0;border-bottom:1px dotted currentColor;padding:4px 0;color:inherit;font:inherit;font-weight:700;cursor:help;text-align:left}.wind-setting-help:focus-visible{outline:2px solid #176ad1;outline-offset:3px}.wind-help-dialog{max-width:min(480px,calc(100% - 32px));padding:24px;border:1px solid #176ad1;border-radius:12px;background:#fff;color:#173b60}.wind-help-dialog::backdrop{background:#071c2b80}.wind-help-dialog h3{margin:0 0 12px}.wind-help-dialog p{line-height:1.8;white-space:pre-line}.wind-help-dialog form{text-align:right}
+.wind-color-control{position:relative;display:inline-block;margin-top:6px;border-radius:8px}
+.wind-color-control:focus-within{outline:2px solid #176ad1;outline-offset:2px}
+.wind-color-preview{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border:1px solid #cbdbe8;border-radius:inherit;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wind-color-preview::before{content:'';width:18px;height:18px;flex:none;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #173b6030}
+.wind-color-control input{position:absolute;inset:0;width:100%;height:100%;margin:0;font-size:16px;opacity:0;cursor:pointer}
 .wind-scale{position:absolute;right:8px;bottom:8px;width:128px;height:44px;padding:4px 10px;border:1px solid #bfd6ef;border-radius:10px;background:#fffffff0;box-shadow:0 3px 12px #215ca012;pointer-events:none;color:#173b60}.wind-scale-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;line-height:12px;font-size:9px;font-weight:700}.wind-scale-title span{color:#58738e;font:8px 'DM Mono',monospace}.wind-scale-bar{height:6px;border:1px solid #b9cfe3;border-radius:4px;background:linear-gradient(to right,#fff,#87b9e8)}.wind-scale-values{display:flex;justify-content:space-between;margin-top:2px;font:8px 'DM Mono',monospace;color:#41658a}
 .canvas-wrap .spectator-controls .spectate-btn{width:128px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid #96bce8;border-radius:10px;background:#fffffff2;color:#24517d;font-size:12px;font-weight:700;letter-spacing:.02em;box-shadow:0 3px 12px #215ca012;transition:background .18s,border-color .18s,box-shadow .18s}.spectate-btn::before{content:'';width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid currentColor}.canvas-wrap .spectate-btn:hover:not(:disabled){background:#e9f3ff;border-color:#176ad1;filter:none;box-shadow:0 4px 14px #215ca026}.canvas-wrap .spectate-btn[aria-pressed=true]{background:#176ad1;border-color:#176ad1;color:#fff}.canvas-wrap .spectate-btn[aria-pressed=true]:hover{background:#125bb7}.spectate-btn[aria-pressed=true]::before{width:8px;height:8px;border:0;border-radius:2px;background:currentColor}.canvas-wrap .spectate-btn:disabled{opacity:.5;box-shadow:none}
 .race-action-row{display:flex;gap:10px}.race-action-row .tackbtn{flex:1;min-width:0}.race-actions .pump-btn{background:#d96b12;color:#fff;box-shadow:0 5px 18px #d96b1226}.race-card:has(.online-course)+.race-actions{width:100%;max-width:680px;margin-inline:auto}
@@ -71,7 +76,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </div>
 </section>
 <section id="playView" hidden aria-label="プレー画面" tabindex="-1">
-<div class="play-header"><button class="btn" id="backHome">トップへ戻る</button><button class="btn" id="showBoatProfiles" hidden>艇の特徴</button><button class="btn" id="showWindSettings">風の設定</button></div>
+<div class="play-header"><button class="btn" id="backHome">トップへ戻る</button><button class="btn" id="showBoatProfiles" hidden>艇の特徴</button><button class="btn" id="showWindSettings">設定</button></div>
 <section class="online-panel" id="onlinePanel" aria-label="ルーム">
 <h2 id="roomFormTitle" style="font-size:16px;font-weight:800;margin:0 0 12px">ルームの作成</h2>
 <form id="roomForm">
@@ -80,7 +85,11 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </form>
 <div id="roomLobby" hidden>
 <p id="roomTitle"></p>
-<div class="invite-controls"><label>招待リンク：URLを対戦相手に送ってください。<input id="inviteLink" readonly></label><button class="btn" id="copyInvite">コピー</button></div>
+<div class="invite-controls">
+<label>招待リンク<input id="inviteLink" readonly></label>
+<button class="btn" id="shareInvite" hidden>招待リンクを共有</button>
+<button class="btn" id="copyInvite">コピー</button>
+</div>
 <ul id="roomPlayers"></ul>
 <div class="room-controls">
 <button class="btn primary" id="roomStart">レース開始</button>
@@ -101,7 +110,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <label class="spectator-rate" id="spectateRateControl" hidden>レース速度<select id="spectateRate" aria-label="自動レース速度"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option></select></label>
 </div></section>
 <div class="race-actions">
-<div class="race-action-row"><button class="tackbtn" id="tack">レース開始</button><button class="tackbtn pump-btn" id="pump" hidden disabled>パンピング（残り3回）</button></div>
+<div class="race-action-row"><button class="tackbtn" id="tack">レース開始</button><button class="tackbtn pump-btn" id="pump" hidden disabled>パンピング</button></div>
 <button class="tackbtn" id="rematch" hidden style="margin-top:10px">もう一度レース</button>
 </div>
 <button class="btn results-link" id="showResults">リザルト</button>
@@ -118,13 +127,14 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <div id="boatProfilesList"></div>
 </section>
 <section class="wind-settings-view" id="windSettingsView" hidden aria-labelledby="windSettingsTitle">
-<h2 id="windSettingsTitle" tabindex="-1">風の設定</h2>
-<div class="wind-settings-tabs" role="tablist" aria-label="風の設定項目">
+<h2 id="windSettingsTitle" tabindex="-1">設定</h2>
+<p id="windSettingsNotice" role="status">「コースマップに戻る」で設定を確定し、次のレースから反映します。</p>
+<div class="wind-settings-tabs" role="tablist" aria-label="設定項目">
 <button class="wind-settings-tab" type="button" role="tab" id="windNatureTab" aria-controls="windNaturePanel" aria-selected="true">風の性質</button>
 <button class="wind-settings-tab" type="button" role="tab" id="windDisplayTab" aria-controls="windDisplayPanel" aria-selected="false" tabindex="-1">風の表示</button>
+<button class="wind-settings-tab" type="button" role="tab" id="windBoatTab" aria-controls="windBoatPanel" aria-selected="false" tabindex="-1">艇の設定</button>
 </div>
 <section id="windNaturePanel" role="tabpanel" aria-labelledby="windNatureTab" tabindex="0">
-<p id="windSettingsNotice" role="status">「コースマップに戻る」で設定を確定し、次のレースから反映します。</p>
 <fieldset id="windSettingsFields" aria-label="風の性質">
 <div class="wind-presets" role="group" aria-label="プリセット"><button class="btn" type="button" data-wind-preset="practice">練習</button><button class="btn" type="button" data-wind-preset="standard">標準</button><button class="btn" type="button" data-wind-preset="difficult">難しい</button></div>
 <div id="vectorWindControls"></div>
@@ -133,6 +143,10 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <section id="windDisplayPanel" role="tabpanel" aria-labelledby="windDisplayTab" tabindex="0" hidden>
 <fieldset aria-label="風の表示設定"><div id="windDisplayControls"></div></fieldset>
 <div class="wind-settings-actions"><button class="btn" type="button" id="resetWindDisplay">デフォルトに戻す</button></div>
+</section>
+<section id="windBoatPanel" role="tabpanel" aria-labelledby="windBoatTab" tabindex="0" hidden>
+<fieldset id="boatSettingsFields" aria-label="艇の設定"><div id="boatSettingsControls"></div></fieldset>
+<div class="wind-settings-actions"><button class="btn" type="button" id="resetBoatSettings">デフォルトに戻す</button></div>
 </section>
 <div class="wind-settings-actions"><button class="btn" id="windSettingsBack">コースマップに戻る</button></div>
 </section>
@@ -146,8 +160,9 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <script>
 (()=>{
 const {createRace,onlineCourse,startLineY,startLineLeft,startLineRight,gridSize,gridMeters,
-  hullOutline,boatDotRadius,hullStrokeWidth,closeHauledAngle,markRadius,markGuideLines,countdownSeconds,
-  defaultWindSettings,windPresets,validateWindSettings,vectorWindParameters,defaultVectorWind,validateVectorWind,cpuProfiles,automaticYellowProfile,limit}=CourseRace;
+  hullOutline,boatDotRadius,hullStrokeWidth,markRadius,markGuideLines,countdownSeconds,
+  defaultWindSettings,windPresets,validateWindSettings,vectorWindParameters,defaultVectorWind,validateVectorWind,
+  boatParameters,defaultBoatSettings,validateBoatSettings,cpuProfiles,automaticYellowProfile,limit}=CourseRace;
 const canvas=document.getElementById('course'),ctx=canvas.getContext('2d');
 const race=createRace({cpuProfiles:true});
 const {boats,markApproach,raceEnded}=race;
@@ -160,6 +175,9 @@ let resultsOpen=false,soloStorageError=false,soloSeries=loadSoloSeries();
 let boatProfilesOpen=false;
 const windStorageKey='course-race-wind-settings';
 let windStorageError=false,pendingWindSettings=loadWindSettings(),windSettingsOpen=false,windSettingsDirty=false;
+const boatStorageKey='course-race-boat-settings';
+const windSettingsTabs=['Nature','Display','Boat'];
+let pendingBoatSettings=loadBoatSettings(),boatSettingsDirty=false;
 const soloCourse={width:680,height:510};
 let running=false,countingDown=false,finished=false,startAt=0,last=0,t=0,wind=0,speed=12,interval=0,showToastTimer;
 let spectateRate=1,localSimulationTime=0,localStep=0;
@@ -302,7 +320,14 @@ function drawVectorWind(width,height,left,top,right,bottom){
   windRenderer.render(ctx,race,{width,height,left,top,right,bottom,time:visualClock,dt:moving&&previousTime!==null?Math.max(0,visualClock-previousTime):delta/1000,animate:!finished&&!(replaying&&replayPaused)});
 }
 function visualBoat(boat){
-  const now=performance.now(),angle=boat.displayHeading??boat.heading??(race.windAt(boat.x,boat.y).direction+(boat.leg==='downwind'?180+boat.side*30:-boat.side*closeHauledAngle))*Math.PI/180;let pose=boatVisuals.get(boat);
+  const now=performance.now();
+  let angle=boat.displayHeading??boat.heading;
+  if(angle==null){
+    const settings=online?.boatSettings??race.boatSettings;
+    const offset=boat.leg==='downwind'?180+boat.side*settings.downwindAngle:-boat.side*settings.upwindAngle;
+    angle=(race.windAt(boat.x,boat.y).direction+offset)*Math.PI/180;
+  }
+  let pose=boatVisuals.get(boat);
   if(!pose||Math.hypot(boat.x-pose.x,boat.y-pose.y)>.15||!running&&!replaying||replaying&&replayPaused)pose={x:boat.x,y:boat.y,angle,now};
   const blend=1-Math.exp(-Math.max(0,now-pose.now)/(online?80:45));
   pose.x+=(boat.x-pose.x)*blend;pose.y+=(boat.y-pose.y)*blend;pose.angle+=Math.atan2(Math.sin(angle-pose.angle),Math.cos(angle-pose.angle))*blend;pose.now=now;boatVisuals.set(boat,pose);return pose;
@@ -441,7 +466,7 @@ function prepareLocalRace(){
   localSimulationTime=0;localStep=0;
   raceFrames=[];finishPlace=null;finished=false;countingDown=false;resetView();
   if(canvas.clientWidth&&canvas.clientHeight)Object.assign(soloCourse,{width:canvas.clientWidth,height:canvas.clientHeight});
-  race.prepare(localAspect(),{windSettings:pendingWindSettings,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
+  race.prepare(localAspect(),{windSettings:pendingWindSettings,boatSettings:pendingBoatSettings,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
 }
 function startRace(watch=false){
 if(running||countingDown)return;
@@ -467,7 +492,7 @@ $('pump').hidden=replaying||spectating||(online?!['countdown','racing'].includes
 const pumping=boat.pumpRemaining>0&&!raceEnded(boat);
 $('pump').disabled=replaying||spectating||countingDown||raceEnded(boat)||pumping||!(boat.pumpsLeft>0)||(online?(!online.connected||online.phase!=='racing'||!online.hasFrame):!running);
 $('pump').dataset.active=String(pumping);
-$('pump').textContent=`${pumping?'パンピング中':'パンピング'}（残り${boat.pumpsLeft??3}回）`;
+$('pump').textContent=`${pumping?'パンピング中':'パンピング'}（残り${boat.pumpsLeft??defaultBoatSettings.pumpCount}回）`;
 $('spectate').hidden=Boolean(online);
 $('spectateRateControl').hidden=Boolean(online)||!spectating||replaying;
 $('spectateRate').disabled=finished;
@@ -510,10 +535,40 @@ return isRematchHost()&&online.connected&&online.players.length>=2&&online.playe
 function loadWindSettings(){
   try{
     const saved=localStorage.getItem(windStorageKey);
-    return saved?validateWindSettings(JSON.parse(saved)):{...defaultWindSettings};
+    if(!saved)return {...defaultWindSettings};
+    const settings=JSON.parse(saved);
+    for(const key of ['meanSpeed','spatialScale','timeScale']){
+      const value=settings?.vector?.[key];
+      if(Number.isFinite(value)){
+        const {min,max}=vectorWindParameters[key];
+        settings.vector[key]=limit(value,min,max);
+      }
+    }
+    return validateWindSettings(settings);
   }catch{windStorageError=true;return {...defaultWindSettings};}
 }
-function vectorPreset(name){return {...defaultVectorWind,...(name==='practice'?{directionVariation:10,speedVariation:15,spatialScale:400}:name==='difficult'?{directionVariation:40,speedVariation:40,spatialScale:100}:{})};}
+function loadBoatSettings(){
+  try{return validateBoatSettings(JSON.parse(localStorage.getItem(boatStorageKey)||'{}'));}
+  catch{return {...defaultBoatSettings};}
+}
+function readBoatControls(){
+  return validateBoatSettings(Object.fromEntries(Object.keys(boatParameters).map(key=>[key,Number($('boat-'+key).value)])));
+}
+function updateBoatOutput(key){
+  const input=$('boat-'+key),p=boatParameters[key];
+  $('boat-'+key+'-value').textContent=Number(input.value);
+  input.style.setProperty('--range-fill',100*(Number(input.value)-p.min)/(p.max-p.min)+'%');
+}
+function setBoatControls(settings){
+  for(const [key,value] of Object.entries(settings)){
+    $('boat-'+key).value=value;updateBoatOutput(key);
+  }
+}
+function vectorPreset(name){
+  if(name==='practice')return {...defaultVectorWind,meanSpeed:6,directionVariation:10,speedVariation:15,spatialScale:400};
+  if(name==='difficult')return {...defaultVectorWind,meanSpeed:12,directionVariation:40,speedVariation:40,spatialScale:100};
+  return {...defaultVectorWind};
+}
 function readWindControls(){return validateWindSettings({...defaultWindSettings,vector:Object.fromEntries(Object.keys(vectorWindParameters).map(key=>[key,Number($('vector-'+key).value)]))});}
 function updateWindOutputs(){
   for(const key of Object.keys(vectorWindParameters)){
@@ -527,11 +582,11 @@ function updateWindOutputs(){
 }
 function setWindControls(settings){
   const config=validateVectorWind(settings.vector);
-  for(const [key,value] of Object.entries(config))$('vector-'+key).value=value;
+  for(const key of Object.keys(vectorWindParameters))$('vector-'+key).value=config[key];
   updateWindOutputs();
 }
 function selectWindSettingsTab(tab,focus=false){
-  for(const name of ['Nature','Display']){
+  for(const name of windSettingsTabs){
     const selected=name===tab,button=$('wind'+name+'Tab');
     button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
     $('wind'+name+'Panel').hidden=!selected;
@@ -544,9 +599,12 @@ function canEditWindSettings(){
 function renderWindSettings(){
   const editable=canEditWindSettings();
   for(const control of $('windSettingsFields').querySelectorAll('input,[data-wind-preset]'))control.disabled=!editable;
+  for(const input of $('boatSettingsFields').querySelectorAll('input'))input.disabled=!editable;
+  $('resetBoatSettings').disabled=!editable;
   if(!windSettingsDirty||!editable)setWindControls(online?.windSettings??pendingWindSettings);
+  if(!boatSettingsDirty||!editable)setBoatControls(online?.boatSettings??pendingBoatSettings);
   $('windSettingsNotice').textContent=online&&!editable?
-    (online.connected?'対戦ではホストが風を設定します。':'再接続後に設定を確認できます。'):'「コースマップに戻る」で設定を確定し、次のレースから反映します。';
+    (online.connected?'対戦ではホストが風の性質と艇の設定を変更できます。':'再接続後に設定を確認できます。'):'「コースマップに戻る」で設定を確定し、次のレースから反映します。';
 }
 function loadSoloSeries(){
   try{
@@ -653,7 +711,7 @@ $('resetResults').addEventListener('click',()=>{
   else{soloSeries=RaceScoring.createSeries();saveSoloSeries();renderResults();}
 });
 $('showWindSettings').addEventListener('click',()=>{
-  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;selectWindSettingsTab('Nature');showMode(playMode);$('windSettingsTitle').focus();
+  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;selectWindSettingsTab('Nature');showMode(playMode);$('windSettingsTitle').focus();
 });
 const profileDescriptions=[
   '小さなヘダーにも敏感に反応し、風向変化を捉えてこまめにタックします。',
@@ -696,13 +754,16 @@ $('showBoatProfiles').addEventListener('click',()=>{
 $('boatProfilesBack').addEventListener('click',()=>{
   boatProfilesOpen=false;showMode(playMode);$('showBoatProfiles').focus();
 });
-for(const name of ['Nature','Display']){
+for(const [index,name] of windSettingsTabs.entries()){
   const button=$('wind'+name+'Tab');
   button.addEventListener('click',()=>selectWindSettingsTab(name));
   button.addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
-    selectWindSettingsTab(event.key==='Home'?'Nature':event.key==='End'?'Display':name==='Nature'?'Display':'Nature',true);
+    const offset=event.key==='ArrowRight'?1:-1;
+    const next=event.key==='Home'?windSettingsTabs[0]:event.key==='End'?windSettingsTabs.at(-1):
+      windSettingsTabs[(index+offset+windSettingsTabs.length)%windSettingsTabs.length];
+    selectWindSettingsTab(next,true);
   });
 }
 const windHelpDescriptions={
@@ -711,18 +772,19 @@ const windHelpDescriptions={
  speedVariation:'場所ごとの風速の変動率です。平均6m/s・30%なら、局所風速は4.2〜7.8m/sの範囲になります。',
  spatialScale:'風の分布の空間的な大きさです。大きくすると広い範囲で似た風になり、小さくすると近い場所でも風が変わります。',
  timeScale:'風の分布自体が変化する時間の目安です。大きくするとゆっくり変化します。風下への移流による変化は別に加わります。',
- advectionSpeed:'風の分布パターンが風下へ流れる速さです。艇を直接流す速さではありません。0にすると分布の移流を止めます。',
- updateHz:'1秒あたりに風データを更新する回数です。表示は更新の間を補間します。高くすると計算負荷が増えます。',
  meanDirection:'風が吹いてくる方向の基準です。0度は北、正の値は東寄り、負の値は西寄りです。',
- ouSigma:'海面全体の平均風向が緩やかに揺れる大きさの目安です。最大値ではなく標準偏差です。0にすると全体の風向の揺れを止めます。',
- ouReturnTime:'揺れた平均風向が基準方向へ戻る時間の目安です。大きくすると変動が長く続き、小さくすると早く戻ります。',
  count:'海面に表示する粒子の数です。多いほど流れが見やすくなりますが、描画負荷が増えます。艇の帆走計算には影響しません。',
  trailSeconds:'粒子の軌跡が薄くなるまでの時間の目安です。単位は秒で、大きくすると長い軌跡が残ります。指定秒数で一斉に消える方式ではありません。',
  opacity:'粒子の描画の不透明度です。0で非表示、1で最も濃く表示します。軌跡が重なった場所は濃く見えることがあります。',
  speedMultiplier:'粒子が移動する速さの表示倍率です。風の流れを見やすくするための値で、実際の風速や艇速は変わりません。',
  weakColor:'風が弱い場所の背景色です。強風域の色との間を滑らかに補間します。任意の色を選択できます。',
  strongColor:'風が強い場所の背景色です。弱風域の色との間を滑らかに補間します。任意の色を選択できます。',
- particleColor:'風下へ流れる粒子とその軌跡の色です。背景と区別しやすい任意の色を選択できます。'
+ particleColor:'風下へ流れる粒子とその軌跡の色です。背景と区別しやすい任意の色を選択できます。',
+ pumpCount:'1レースでパンピングを使える回数です。1回につき3秒間、艇速が上がります。上りではその間、艇が通常より5度風上を向きます。',
+ upwindAngle:'上りで、風が吹いてくる方向から左右に何度離れて進むかを設定します。角度を小さくすると、より風上を向いて進みます。',
+ downwindAngle:'下りで、風が吹いていく方向から左右に何度離れて進むかを設定します。角度を小さくすると、より真風下に近い向きで進みます。',
+ tackSeconds:'上りでタックを始めてから、反対側を向き終えるまでの時間です。タック中は艇がその場で停止します。',
+ jibeSeconds:'下りでジャイブを始めてから、反対側を向き終えるまでの時間です。ジャイブ中は通常の半分の速度で進みます。'
 };
 function windHelpButton(key,title){
   const button=document.createElement('button');button.type='button';button.className='wind-setting-help';button.textContent=title;button.setAttribute('aria-haspopup','dialog');
@@ -739,27 +801,55 @@ for(const [key,p] of Object.entries(vectorWindParameters)){
   const input=document.createElement('input');Object.assign(input,{type:'range',id:'vector-'+key,min:p.min,max:p.max,step:p.step,value:p.value});
   input.addEventListener('input',()=>{windSettingsDirty=true;updateWindOutputs();});row.append(label,input);$('vectorWindControls').append(row);
 }
+for(const [key,p] of Object.entries(boatParameters)){
+  const row=document.createElement('div');row.className='wind-setting';
+  const label=document.createElement('label');label.htmlFor='boat-'+key;
+  const output=document.createElement('output');output.id='boat-'+key+'-value';output.htmlFor='boat-'+key;
+  label.append(windHelpButton(key,p.label),'：',output,' '+p.unit);
+  const input=document.createElement('input');Object.assign(input,{type:'range',id:'boat-'+key,min:p.min,max:p.max,step:p.step,value:p.value});
+  input.addEventListener('input',()=>{boatSettingsDirty=true;updateBoatOutput(key);});
+  row.append(label,input);$('boatSettingsControls').append(row);
+}
+$('resetBoatSettings').addEventListener('click',()=>{
+  if(!canEditWindSettings())return;
+  setBoatControls(defaultBoatSettings);
+  boatSettingsDirty=true;
+  toast('艇の設定をデフォルトに戻しました。');
+});
+const windDisplayColors=[['weakColor','弱風域の色'],['strongColor','強風域の色'],['particleColor','パーティクルの色']];
+function updateWindColorPreview(preview,color){
+  preview.textContent=color.toUpperCase();
+  preview.style.setProperty('--swatch',color);
+}
 function applyWindDisplay(){
   const values={};
   for(const key of Object.keys(WindParticles.parameters))values[key]=Number($('display-'+key).value);
-  for(const key of ['weakColor','strongColor','particleColor'])values[key]=$('display-'+key).value;
+  for(const [key] of windDisplayColors)values[key]=$('display-'+key).value;
   displaySettings=WindParticles.validate(values);windRenderer.configure(displaySettings);
   for(const [key,p] of Object.entries(WindParticles.parameters)){
     $('display-'+key+'-value').textContent=displaySettings[key];$('display-'+key).style.setProperty('--range-fill',100*(displaySettings[key]-p.min)/(p.max-p.min)+'%');
   }
+  for(const [key] of windDisplayColors)updateWindColorPreview($('display-'+key+'-preview'),displaySettings[key]);
 }
 for(const [key,p] of Object.entries(WindParticles.parameters)){
   const row=document.createElement('div');row.className='wind-setting';
   const label=document.createElement('label');label.htmlFor='display-'+key;label.append(windHelpButton(key,p.label),'：');
-  const output=document.createElement('output');output.id='display-'+key+'-value';output.htmlFor='display-'+key;output.textContent=displaySettings[key];label.append(output,' '+p.unit);
+  const output=document.createElement('output');output.id='display-'+key+'-value';output.htmlFor='display-'+key;output.textContent=displaySettings[key];
+  label.append(output,p.unit?' '+p.unit:'');
   const input=document.createElement('input');Object.assign(input,{type:'range',id:'display-'+key,min:p.min,max:p.max,step:p.step,value:displaySettings[key]});
   input.style.setProperty('--range-fill',100*(displaySettings[key]-p.min)/(p.max-p.min)+'%');input.addEventListener('input',applyWindDisplay);row.append(label,input);$('windDisplayControls').append(row);
 }
-for(const [key,title] of [['weakColor','弱風域の色'],['strongColor','強風域の色'],['particleColor','パーティクルの色']]){
+for(const [key,title] of windDisplayColors){
   const row=document.createElement('div');row.className='wind-setting';
   const label=document.createElement('label');label.htmlFor='display-'+key;label.append(windHelpButton(key,title));
-  const input=document.createElement('input');Object.assign(input,{type:'color',id:'display-'+key,value:displaySettings[key]});input.addEventListener('input',applyWindDisplay);
-  row.append(label,input);$('windDisplayControls').append(row);
+  const control=document.createElement('div');control.className='wind-color-control';
+  const preview=document.createElement('span');preview.id='display-'+key+'-preview';preview.className='wind-color-preview';
+  preview.setAttribute('aria-hidden','true');updateWindColorPreview(preview,displaySettings[key]);
+  const input=document.createElement('input');Object.assign(input,{type:'color',id:'display-'+key,value:displaySettings[key]});
+  input.setAttribute('aria-label',title+'を変更');
+  input.addEventListener('input',applyWindDisplay);
+  input.addEventListener('change',applyWindDisplay);
+  control.append(preview,input);row.append(label,control);$('windDisplayControls').append(row);
 }
 $('resetWindDisplay').addEventListener('click',()=>{
   for(const [key,value] of Object.entries(WindParticles.defaults))$('display-'+key).value=value;
@@ -772,14 +862,24 @@ for(const button of document.querySelectorAll('[data-wind-preset]'))button.addEv
 });
 $('windSettingsBack').addEventListener('click',()=>{
   try{localStorage.setItem(displayStorageKey,JSON.stringify(displaySettings));}catch{}
-  if(!canEditWindSettings()||!windSettingsDirty){windSettingsOpen=false;showMode(playMode);$('showWindSettings').focus();return;}
-  let settings;
-  try{settings=readWindControls();}catch{$('windSettingsNotice').textContent='風の設定が範囲外です。';return;}
-  pendingWindSettings=settings;windSettingsDirty=true;
-  try{localStorage.setItem(windStorageKey,JSON.stringify(settings));windStorageError=false;}catch{windStorageError=true;}
-  if(online)roomClient.setWindSettings(settings);
-  windSettingsOpen=false;windSettingsDirty=false;showMode(playMode);$('showWindSettings').focus();
-  toast(windStorageError?'ブラウザーに保存できません。このタブでは次のレースから反映します。':'風の設定を保存しました。次のレースから反映します。');
+  const save=canEditWindSettings()&&(windSettingsDirty||boatSettingsDirty);
+  if(save){
+    let wind=online?.windSettings??pendingWindSettings,boat;
+    try{
+      if(windSettingsDirty)wind=readWindControls();
+      if(boatSettingsDirty)boat=readBoatControls();
+    }catch{$('windSettingsNotice').textContent='設定が範囲外です。';return;}
+    if(windSettingsDirty)pendingWindSettings=wind;
+    if(boatSettingsDirty)pendingBoatSettings=boat;
+    windStorageError=false;
+    try{
+      if(windSettingsDirty)localStorage.setItem(windStorageKey,JSON.stringify(wind));
+      if(boatSettingsDirty)localStorage.setItem(boatStorageKey,JSON.stringify(boat));
+    }catch{windStorageError=true;}
+    if(online)roomClient.setWindSettings(wind,boat);
+    toast(windStorageError?'ブラウザーに保存できません。このタブでは次のレースから反映します。':'設定を保存しました。次のレースから反映します。');
+  }
+  windSettingsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;showMode(playMode);$('showWindSettings').focus();
 });
 
 function showMode(mode,focus=false){
@@ -820,6 +920,7 @@ const invitedRoom=new URL(location.href).searchParams.get('room');
 showMode(/^[\da-f]{8}$/i.test(invitedRoom??'')?'online':'home');
 const roomClient=setupOnline({
   getWindSettings:()=>pendingWindSettings,
+  getBoatSettings:()=>pendingBoatSettings,
   onWindSettingsError(message){$('windSettingsNotice').textContent=message;toast(message);},
   onRoom(room,initial){
     const newRace=initial||room.raceId!==online.raceId;
@@ -831,7 +932,7 @@ const roomClient=setupOnline({
       resetView();
       for(const boat of boats){
         boat.playerName=null;
-        boat.pumpsLeft=3;boat.pumpRemaining=0;
+        boat.pumpsLeft=room.boatSettings?.pumpCount??defaultBoatSettings.pumpCount;boat.pumpRemaining=0;
         boat.trail=[];
       }
     }

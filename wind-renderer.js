@@ -1,6 +1,6 @@
 (function(exports){
 'use strict';
-const defaults=Object.freeze({count:200,trailSeconds:3,opacity:.5,speedMultiplier:3,weakColor:'#FFFFFF',strongColor:'#87B9E8',particleColor:'#EE5959'});
+const defaults=Object.freeze({count:100,trailSeconds:3,opacity:.5,speedMultiplier:3,weakColor:'#FFFFFF',strongColor:'#87B9E8',particleColor:'#1F8300'});
 const parameters=Object.freeze({
  count:{label:'パーティクル数',min:50,max:400,step:10,unit:'個'},
  trailSeconds:{label:'軌跡の長さ',min:1,max:10,step:.1,unit:'秒'},

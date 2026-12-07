@@ -30,6 +30,7 @@ test('左右どちらからでも上マークの真上の線に接触すると�
     step(.05);
     assert.ok(boat.markRoute);
     assert.equal(boat.leg, 'upwind');
+    assert.equal(boat.side, 1, '進入時のタックにかかわらずスターボードで回航する');
     assert.equal(race.maneuverBlocked(boat), true);
     assert.equal(race.maneuver(boat), false);
   }
@@ -42,6 +43,30 @@ test('以前の20％・18％の開始位置やマークより下の縦線では�
     step(.05);
     assert.equal(boat.markRoute, null);
     assert.equal(boat.leg, 'upwind');
+  }
+});
+
+test('制限線の始点の間を右から左へ進んでも回航に入り、スターボードで下る', () => {
+  for (const boosted of [false, true]) {
+    const {race, boat, step} = setup();
+    Object.assign(boat, {x: (markX + 4) / width, y: (markY + 7) / height, side: 1});
+    step(.05);
+    if (boosted) assert.equal(race.pump(boat), true);
+    let i = 1;
+    while (!boat.markRoute && i < 15) step(++i * .05);
+    assert.ok(boat.markRoute);
+    assert.equal(boat.side, 1);
+    const entry = boat.markRoute.points[0];
+    assert.ok(Math.abs(entry.x) < 1e-8);
+    assert.ok(entry.y > 2 && entry.y <= 5);
+    while (boat.markRoute && i < 300) {
+      assert.equal(race.maneuver(boat), false);
+      assert.equal(boat.side, 1);
+      step(++i * .05);
+    }
+    assert.equal(boat.leg, 'downwind');
+    assert.ok(boat.x * width < markX && boat.y * height >= markY);
+    assert.equal(boat.side, 1);
   }
 });
 

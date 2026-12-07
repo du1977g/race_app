@@ -7,6 +7,7 @@ const {createRequire} = require('node:module');
 const {join} = require('node:path');
 const {test} = require('node:test');
 const vm = require('node:vm');
+const {defaultBoatSettings} = require('../race-engine');
 const root = join(__dirname, '..');
 
 test('再戦ボタンは終了後のホストだけに表示し、接続状況を確認する', () => {
@@ -16,6 +17,7 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
   const buttons = {};
   const context = vm.createContext({
     $: id => buttons[id] ??= {dataset:{},setAttribute(name,value){this[name]=value;}}, ownBoat: () => ({}),
+    defaultBoatSettings,
     raceFrames: [], finished: true, replaying: false, replayPaused: false,
     race: {maneuverBlocked: () => false}, raceEnded: () => false,
     online: null, running: false, countingDown: false, spectating: false, t: 0, markApproach: {},
@@ -87,9 +89,15 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   send(guest, {type: 'join', code: host.room.code, name: 'Guest'});
   assert.deepEqual(host.room.windSettings, practice);
   assert.deepEqual(guest.messages.findLast(message => message.type === 'room').windSettings, practice);
-  send(guest, {type: 'windSettings', settings: difficult});
+  assert.deepEqual(host.room.boatSettings, defaultBoatSettings);
+  send(guest, {type: 'windSettings', settings: difficult, boatSettings: {pumpCount: 8}});
   assert.deepEqual(host.room.windSettings, practice);
+  assert.deepEqual(host.room.boatSettings, defaultBoatSettings);
   assert.equal(guest.messages.at(-1).type, 'windSettingsError');
+  send(host, {type: 'windSettings', settings: difficult, boatSettings: {pumpCount: 9}});
+  assert.deepEqual(host.room.windSettings, practice);
+  assert.deepEqual(host.room.boatSettings, defaultBoatSettings);
+  assert.equal(host.messages.at(-1).type, 'windSettingsError');
   send(host, {type: 'windSettings', settings: {...standard, amplitude: 41}});
   assert.deepEqual(host.room.windSettings, practice);
   assert.equal(host.messages.at(-1).type, 'windSettingsError');
@@ -185,10 +193,15 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId);
   guest.player.socket = guest;
+  const boatSettings = {...defaultBoatSettings, pumpCount: 8, tackSeconds: 1.5};
+  send(host, {type: 'windSettings', settings: standard, boatSettings});
+  assert.deepEqual(room.race.boatSettings, defaultBoatSettings);
+  assert.deepEqual(guest.messages.at(-1).boatSettings, boatSettings);
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.phase, 'countdown');
   assert.equal(room.raceId, firstRaceId + 1);
   assert.deepEqual(room.race.windSettings, standard);
+  assert.deepEqual(room.race.boatSettings, boatSettings);
   for (const socket of [host, guest]) {
     const state = socket.messages.findLast(message => message.type === 'room');
     assert.equal(state.phase, 'countdown');
@@ -196,6 +209,7 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
     assert.equal(socket.messages.at(-1).type, 'frames');
     assert.equal(socket.messages.at(-1).frames[0].time, 0);
     assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.side === 1));
+    assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.pumpsLeft === 8));
   }
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId + 1);

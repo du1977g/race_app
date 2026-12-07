@@ -43,7 +43,7 @@ test('自動レースは5艇の成績を保存してから、同じ速度で3秒
  for(const rate of [1,2,4]){
   const {race,context}=setup(rate);const timers=[];
   Object.assign(context,{clock:0,canvas:{clientWidth:640,clientHeight:480},localAspect:()=>.75,
-   pendingWindSettings:race.windSettings,raceFrames:[],countdownSeconds:3,
+   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,raceFrames:[],countdownSeconds:3,
    resetView(){},stopReplay(){},performance:{now:()=>context.clock},
    setInterval(callback,ms){timers.push({callback,ms});return timers.length;},
   });

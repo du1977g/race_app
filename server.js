@@ -5,7 +5,7 @@ const {readFile} = require('node:fs/promises');
 const {randomBytes} = require('node:crypto');
 const {join} = require('node:path');
 const {WebSocket, WebSocketServer} = require('ws');
-const {createRace, onlineCourse, countdownSeconds, defaultWindSettings, validateWindSettings} = require('./race-engine');
+const {createRace, onlineCourse, countdownSeconds, defaultWindSettings, validateWindSettings, validateBoatSettings} = require('./race-engine');
 const {createSeries, recordRace} = require('./scoring');
 
 const assets = new Map([
@@ -85,7 +85,7 @@ function publishRoom(room) {
     send(player.socket, {
       type: 'room', code: room.code, slot: player.slot, phase: room.phase,
       players, raceId: room.raceId, inRace: player.raceId === room.raceId, countdownMs: Math.max(0, (room.startAt ?? 0) - Date.now()),
-      series: room.series, windSettings: room.windSettings, registrationDeadline: room.registrationDeadline,
+      series: room.series, windSettings: room.windSettings, boatSettings: room.boatSettings, registrationDeadline: room.registrationDeadline,
     });
   }
 }
@@ -160,14 +160,16 @@ function joinRoom(socket, message) {
   let room = rooms.get(code);
   if (message.type === 'create') {
     if (rooms.size >= 50) return send(socket, {type: 'error', message: '現在ルームが満室です。'});
-    let windSettings;
+    let windSettings, boatSettings;
     try { windSettings = validateWindSettings(message.windSettings ?? defaultWindSettings); }
     catch { return send(socket, {type: 'error', message: '風の設定が範囲外です。'}); }
+    try { boatSettings = validateBoatSettings(message.boatSettings); }
+    catch { return send(socket, {type: 'error', message: '艇の設定が範囲外です。'}); }
     let newCode;
     do {
       newCode = randomBytes(4).toString('hex').toUpperCase();
     } while (rooms.has(newCode));
-    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, registrationDeadline: Date.now() + registrationMs};
+    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, registrationDeadline: Date.now() + registrationMs};
     rooms.set(newCode, room);
   }
   if (!room) return send(socket, {type: 'error', message: 'ルームが見つかりません。'});
@@ -198,7 +200,7 @@ function startRace(room, staging = false) {
 
   const prepared = room.phase === 'staging';
   const course = prepared ? {...room.race.markApproach} : null;
-  const race = prepared ? room.race : createRace({windSettings: room.windSettings});
+  const race = prepared ? room.race : createRace();
   room.race = race;
   if (!prepared) room.raceId++;
   room.names = race.boats.map((boat, slot) => room.seats[slot]?.name ?? boat.name);
@@ -212,7 +214,7 @@ function startRace(room, staging = false) {
   }
   race.boats.forEach((boat, slot) => { boat.human = Boolean(room.seats[slot]); });
   if (!prepared) race.randomizeStartPositions();
-  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings});
+  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings});
   if (course) Object.assign(race.markApproach, course);
   room.phase = staging ? 'staging' : 'countdown';
   room.startAt = staging ? null : Date.now() + countdownSeconds * 1000;
@@ -249,9 +251,15 @@ sockets.on('connection', socket => {
       disconnect(socket, true);
       socket.close();
     } else if (message.type === 'windSettings') {
-      if (room.host !== player.slot) return send(socket, {type: 'windSettingsError', message: '風の設定はホストのみ変更できます。'});
-      try { room.windSettings = validateWindSettings(message.settings); }
+      if (room.host !== player.slot) return send(socket, {type: 'windSettingsError', message: '対戦設定はホストのみ変更できます。'});
+      let windSettings, boatSettings = room.boatSettings;
+      try { windSettings = validateWindSettings(message.settings); }
       catch { return send(socket, {type: 'windSettingsError', message: '風の設定が範囲外です。'}); }
+      if (message.boatSettings !== undefined) {
+        try { boatSettings = validateBoatSettings(message.boatSettings); }
+        catch { return send(socket, {type: 'windSettingsError', message: '艇の設定が範囲外です。'}); }
+      }
+      Object.assign(room, {windSettings, boatSettings});
       publishRoom(room);
     } else if (message.type === 'maneuver' && room.phase === 'racing' && message.raceId === room.raceId) {
       room.race.maneuver(room.race.boats[player.slot]);

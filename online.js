@@ -1,6 +1,6 @@
 'use strict';
 
-function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, onWindSettingsError}) {
+function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, onWindSettingsError}) {
   const form = document.getElementById('roomForm');
   const name = document.getElementById('playerName');
   const create = document.getElementById('roomCreate');
@@ -10,6 +10,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
   const players = document.getElementById('roomPlayers');
   const start = document.getElementById('roomStart');
   const invitation = document.getElementById('inviteLink');
+  const shareInvite = document.getElementById('shareInvite');
   const storageKey = 'course-race-room';
   let socket, session, room, retry, pending, connected = false;
   let invitedCode = null;
@@ -53,6 +54,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     start.textContent = room.phase === 'results' ? '再戦開始' : 'レース開始';
 
     invitation.value = inviteUrl(room.code).href;
+    shareInvite.hidden = typeof navigator.share !== 'function';
     document.getElementById('roomTitle').textContent = 'ルーム ' + room.code + '（参加受付は作成から3分間）';
     players.replaceChildren(...room.players.map(player => {
       const item = document.createElement('li');
@@ -182,7 +184,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       return;
     }
     connect({type, name: name.value.trim(), code: invitedCode ?? '',
-      ...(type === 'create' && getWindSettings ? {windSettings: getWindSettings()} : {})});
+      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.()} : {})});
   });
   start.addEventListener('click', () => send({type: 'start'}));
   function leave() {
@@ -193,6 +195,19 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     history.replaceState(null, '', url);
     setInvitation(null);
   }
+  shareInvite.addEventListener('click', async () => {
+    if (!room || shareInvite.disabled) return;
+    shareInvite.disabled = true;
+    try {
+      await navigator.share({url: invitation.value});
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        status.textContent = '共有メニューを開けませんでした。「コピー」で招待リンクを送れます。';
+      }
+    } finally {
+      shareInvite.disabled = false;
+    }
+  });
   document.getElementById('copyInvite').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(invitation.value);
@@ -222,7 +237,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
   } catch {}
   return {pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
     begin: raceId => send({type: 'begin', raceId}),
-    setWindSettings: settings => send({type: 'windSettings', settings}),
+    setWindSettings: (settings, boatSettings) => send({type: 'windSettings', settings, boatSettings}),
     resetResults: () => send({type: 'resetResults'}),
     rematch: raceId => send({type: 'rematch', raceId}), leave};
 }

@@ -26,9 +26,9 @@ test('ヒートマップは同一ベクトル場の弱風から強風へ滑ら�
  for(let x=1;x<64;x++)assert.ok(pixel(x)[0]<=pixel(x-1)[0]);
  assert.ok(pixel(32)[0]>135&&pixel(32)[0]<255);
 });
-test('200粒子は風下へ風速と描画倍率に従って進み、更新間は風データを再利用する',()=>{
+test('初期値の100粒子は風下へ風速と描画倍率に従って進み、更新間は風データを再利用する',()=>{
  const {view,race,args,output,canvases}=setup();view.render(output,race,args);
- const trail=canvases[1].context;assert.equal(view.stats.particles,200);assert.equal(trail.lines.length,200);
+ const trail=canvases[1].context;assert.equal(view.stats.particles,100);assert.equal(trail.lines.length,100);
  const [from,to]=trail.lines[0];assert.equal(to[0],from[0]);assert.ok(Math.abs(to[1]-from[1]-1.8)<1e-5);
  assert.ok(trail.fills.some(fill=>fill.mode==='destination-out'));
  const samples=view.stats.fieldSamples;view.render(output,race,{...args,time:.05,dt:.05});assert.equal(view.stats.fieldSamples,samples);
@@ -52,7 +52,7 @@ test('表示パラメータと色を検証し、不透明度0で粒子を透明�
  const {view,race,args,output}=setup();view.configure({...renderer.defaults,count:50,opacity:0,strongColor:'#112233'});view.render(output,race,args);assert.equal(view.stats.particles,50);
 });
 test('パーティクル色を描画に反映し、色指定のない表示設定には初期色を補う',()=>{
- assert.equal(renderer.validate({count:200}).particleColor,'#EE5959');
+ assert.equal(renderer.validate({count:200}).particleColor,'#1F8300');
  const {view,race,args,output,canvases}=setup();
  view.configure({...renderer.defaults,particleColor:'#ff8800'});view.render(output,race,args);
  assert.equal(canvases[1].context.strokeStyle,'#ff8800');
