@@ -110,3 +110,21 @@ test('CPUはスタート・上り中盤・下りで3回使い、人間の艇は�
  advance(4,.4,'downwind');assert.equal(boat.pumpsLeft,0);assert.equal(boat.pumpRemaining,0);
  race.prepare(.75);assert.equal(boat.pumpsLeft,3);
 });
+
+
+test('パンピング時間は1〜8秒の整数で設定でき、指定時間で効果が終了する',()=>{
+ assert.equal(validateBoatSettings().pumpSeconds,3);
+ for(const pumpSeconds of [0,9,1.5,NaN]){
+  assert.throws(()=>validateBoatSettings({pumpSeconds}),RangeError);
+ }
+ for(let pumpSeconds=1;pumpSeconds<=8;pumpSeconds++){
+  const {race,boat}=setup({pumpSeconds});
+  assert.equal(race.pump(boat),true);
+  assert.equal(boat.pumpRemaining,pumpSeconds);
+  race.step(pumpSeconds-.05,pumpSeconds-.05,0,0);
+  assert.ok(Math.abs(boat.pumpRemaining-.05)<1e-9);
+  race.step(pumpSeconds,.05,0,0);
+  assert.equal(boat.pumpRemaining,0);
+  assert.equal(race.pump(boat),true);
+ }
+});

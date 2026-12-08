@@ -151,6 +151,7 @@ return normalizeDirection(center+amplitude*((1-r)*Math.sin(2*Math.PI*time/period
 }
 const boatParameters=Object.freeze({
   pumpCount:Object.freeze({label:'パンピング回数',min:1,max:8,step:1,value:3,unit:'回'}),
+  pumpSeconds:Object.freeze({label:'パンピング時間',min:1,max:8,step:1,value:3,unit:'秒'}),
   pumpSpeedIncrease:Object.freeze({label:'パンピング時の艇速増加率',min:10,max:50,step:1,value:20,unit:'%'}),
   upwindAngle:Object.freeze({label:'上りの角度（風上から）',min:30,max:75,step:1,value:55,unit:'度'}),
   downwindAngle:Object.freeze({label:'下りの角度（風下から）',min:5,max:60,step:1,value:30,unit:'度'}),
@@ -260,7 +261,7 @@ return {x,y:Math.min(markApproach.y,boat.y-.14),progress};
 function upwindAngle(boat){return boatSettings.upwindAngle-(boat.pumpRemaining>0?5:0);}
 function pump(boat){
 if(!boats.includes(boat)||countdownWindTime!==null||raceEnded(boat)||boat.pumpRemaining>0||!(boat.pumpsLeft>0))return false;
-boat.pumpsLeft--;boat.pumpRemaining=3;return true;
+boat.pumpsLeft--;boat.pumpRemaining=boatSettings.pumpSeconds;return true;
 }
 function maybePumpCpu(boat){
 if(boat.human||raceEnded(boat)||boat.turning||boat.markRoute||boat.finishAssist||boat.pumpRemaining>0||boat.pumpsLeft<=0)return;
