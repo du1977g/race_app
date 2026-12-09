@@ -43,7 +43,7 @@ test('自動レースは5艇の成績を保存してから、同じ速度で3秒
  for(const rate of [1,2,4]){
   const {race,context}=setup(rate);const timers=[];
   Object.assign(context,{clock:0,canvas:{clientWidth:640,clientHeight:480},localAspect:()=>.75,
-   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,raceFrames:[],countdownSeconds:3,
+   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:'B',raceFrames:[],countdownSeconds:3,
    resetView(){},stopReplay(){},performance:{now:()=>context.clock},
    setInterval(callback,ms){timers.push({callback,ms});return timers.length;},
   });
@@ -59,6 +59,7 @@ test('自動レースは5艇の成績を保存してから、同じ速度で3秒
    assert.equal(context.spectating,true);assert.equal(context.spectateRate,rate);
    assert.equal(context.countingDown,true);assert.equal(context.running,false);assert.equal(context.finished,false);
    assert.equal(race.time,0);assert.equal(context.raceFrames.length,0);
+   assert.equal(race.format,'B');
    assert.ok(race.boats.every(b=>b.side===1&&!race.raceEnded(b)));assert.equal(race.boats[0].human,false);
    const start=context.clock;
    context.clock=start+2999;context.frame(context.clock);assert.equal(race.time,0);assert.equal(context.countingDown,true);

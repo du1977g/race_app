@@ -34,7 +34,7 @@ test('風の設定画面は編集可能な項目を読み書きし、旧設定�
 });
 test('風の設定タブは入力を保ったまま切り替え',()=>{
  const controls={},focused=[];
- const windSettingsTabs=['Nature','Display','Boat'];
+ const windSettingsTabs=['Race','Nature','Display','Boat'];
  for(const name of windSettingsTabs){
   controls['wind'+name+'Tab']={attributes:{},setAttribute(key,value){this.attributes[key]=value;},focus(){focused.push(name);}};
   controls['wind'+name+'Panel']={hidden:false};
@@ -51,27 +51,34 @@ test('風の設定タブは入力を保ったまま切り替え',()=>{
  assert.equal(controls.windBoatPanel.hidden,false);assert.equal(controls.windDisplayPanel.hidden,true);
  assert.deepEqual(focused,['Display','Boat']);
  context.selectWindSettingsTab('Nature');assert.equal(controls.windNaturePanel.hidden,false);assert.equal(controls.windDisplayPanel.hidden,true);
+ context.selectWindSettingsTab('Race');assert.equal(controls.windRacePanel.hidden,false);assert.equal(controls.windNaturePanel.hidden,true);
 });
 
 test('戻るで設定を保存・送信し、参加者もレース画面へ戻れる',()=>{
  const start=html.indexOf("$('windSettingsBack').addEventListener('click',()=>{");
  const handler=html.slice(start,html.indexOf('\n});',start)+4);
- function setup(editable,dirty,invalid=false,boatDirty=false){
+ function setup(editable,dirty,invalid=false,boatDirty=false,raceDirty=false){
   let back;const writes=[],sent=[],modes=[],notices={},settings={vector:{meanSpeed:8}},boatSettings={pumpCount:8};
-  const context=vm.createContext({$:id=>id==='windSettingsBack'?{addEventListener:(_,fn)=>back=fn}:id==='windSettingsNotice'?notices:{focus(){}},
+  const controls={windSettingsBack:{addEventListener:(_,fn)=>back=fn},windSettingsNotice:notices,raceFormatOptions:{querySelector:()=>({value:'B'})}};
+  const context=vm.createContext({$:id=>controls[id]??{focus(){}},
    localStorage:{setItem:(...args)=>writes.push(args)},displayStorageKey:'display',displaySettings:{count:200},windStorageKey:'nature',boatStorageKey:'boat',
+   raceFormatStorageKey:'format',validateRaceFormat:require('../race-engine').validateRaceFormat,pendingRaceFormat:'A',raceFormatDirty:raceDirty,
    canEditWindSettings:()=>editable,readWindControls:()=>{if(invalid)throw new Error();return settings;},readBoatControls:()=>boatSettings,
    online:{windSettings:settings},roomClient:{setWindSettings:(...values)=>sent.push(values)},showMode:mode=>modes.push(mode),playMode:'online',toast(){},
    windSettingsOpen:true,windSettingsDirty:dirty,boatSettingsDirty:boatDirty,windStorageError:false,pendingWindSettings:null,pendingBoatSettings:null});
   vm.runInContext(handler,context);back();return {context,writes,sent,modes,notices,settings,boatSettings};
  }
  const host=setup(true,true);assert.equal(host.context.windSettingsOpen,false);assert.equal(host.context.windSettingsDirty,false);
- assert.equal(host.context.pendingWindSettings,host.settings);assert.deepEqual(host.sent,[[host.settings,undefined]]);assert.deepEqual(host.modes,['online']);assert.deepEqual(host.writes.map(x=>x[0]),['display','nature']);
+ assert.equal(host.context.pendingWindSettings,host.settings);assert.deepEqual(host.sent,[[host.settings,undefined,undefined]]);assert.deepEqual(host.modes,['online']);assert.deepEqual(host.writes.map(x=>x[0]),['display','nature']);
  const boatOnly=setup(true,false,false,true);
  assert.equal(boatOnly.context.pendingBoatSettings,boatOnly.boatSettings);
- assert.deepEqual(boatOnly.sent,[[boatOnly.settings,boatOnly.boatSettings]]);
+ assert.deepEqual(boatOnly.sent,[[boatOnly.settings,boatOnly.boatSettings,undefined]]);
  assert.deepEqual(boatOnly.writes.map(x=>x[0]),['display','boat']);
- const guest=setup(false,true);assert.equal(guest.context.windSettingsOpen,false);assert.equal(guest.sent.length,0);assert.deepEqual(guest.modes,['online']);
+ const formatOnly=setup(true,false,false,false,true);
+ assert.equal(formatOnly.context.pendingRaceFormat,'B');
+ assert.deepEqual(formatOnly.sent,[[formatOnly.settings,undefined,'B']]);
+ assert.deepEqual(formatOnly.writes.at(-1),['format','B']);
+ const guest=setup(false,true,false,false,true);assert.equal(guest.context.windSettingsOpen,false);assert.equal(guest.sent.length,0);assert.deepEqual(guest.modes,['online']);assert.equal(guest.context.pendingRaceFormat,'A');
  const unchanged=setup(true,false);assert.equal(unchanged.sent.length,0);assert.equal(unchanged.context.windSettingsOpen,false);
  const invalid=setup(true,true,true);assert.equal(invalid.context.windSettingsOpen,true);assert.equal(invalid.sent.length,0);assert.match(invalid.notices.textContent,/範囲外/);
  assert.doesNotMatch(html,/id="saveWindSettings"/);

@@ -90,9 +90,10 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.deepEqual(host.room.windSettings, practice);
   assert.deepEqual(guest.messages.findLast(message => message.type === 'room').windSettings, practice);
   assert.deepEqual(host.room.boatSettings, defaultBoatSettings);
-  send(guest, {type: 'windSettings', settings: difficult, boatSettings: {pumpCount: 8}});
+  send(guest, {type: 'windSettings', settings: difficult, boatSettings: {pumpCount: 8}, raceFormat: 'B'});
   assert.deepEqual(host.room.windSettings, practice);
   assert.deepEqual(host.room.boatSettings, defaultBoatSettings);
+  assert.equal(host.room.raceFormat, 'A');
   assert.equal(guest.messages.at(-1).type, 'windSettingsError');
   send(host, {type: 'windSettings', settings: difficult, boatSettings: {pumpCount: 9}});
   assert.deepEqual(host.room.windSettings, practice);
@@ -171,9 +172,17 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
     assert.equal(frame.boats[host.player.slot].pumpsLeft,2);
     assert.ok(frame.boats[host.player.slot].pumpRemaining>0);
   }
-  send(host, {type: 'windSettings', settings: standard});
+  send(host, {type: 'windSettings', settings: standard, raceFormat: 'B'});
   assert.deepEqual(room.windSettings, standard);
   assert.deepEqual(room.race.windSettings, practice);
+  assert.equal(room.raceFormat, 'B');
+  assert.equal(room.race.format, 'A');
+  room.tick = 6000;
+  now = room.startAt + 300050;
+  tick();
+  assert.equal(room.phase, 'racing');
+  assert.ok(room.race.boats.every(boat => !boat.retired));
+  room.race.boats.forEach(boat => { boat.human = false; });
   for (let step = 0; step < 6100 && room.phase !== 'results'; step++) {
     now += 50;
     tick();
@@ -193,7 +202,7 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId);
   guest.player.socket = guest;
-  const boatSettings = {...defaultBoatSettings, pumpCount: 8, pumpSpeedIncrease: 50, tackSeconds: 1.5};
+  const boatSettings = {...defaultBoatSettings, pumpCount: 8, upwindPumpSpeedIncrease: 50, downwindPumpSpeedIncrease: 15, tackSeconds: 1.5};
   send(host, {type: 'windSettings', settings: standard, boatSettings});
   assert.deepEqual(room.race.boatSettings, defaultBoatSettings);
   assert.deepEqual(guest.messages.at(-1).boatSettings, boatSettings);
@@ -202,14 +211,17 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.equal(room.raceId, firstRaceId + 1);
   assert.deepEqual(room.race.windSettings, standard);
   assert.deepEqual(room.race.boatSettings, boatSettings);
+  assert.equal(room.race.format, 'B');
   for (const socket of [host, guest]) {
     const state = socket.messages.findLast(message => message.type === 'room');
     assert.equal(state.phase, 'countdown');
     assert.equal(state.raceId, room.raceId);
+    assert.equal(state.activeRaceFormat, 'B');
     assert.equal(socket.messages.at(-1).type, 'frames');
     assert.equal(socket.messages.at(-1).frames[0].time, 0);
     assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.side === 1));
     assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.pumpsLeft === 8));
+    assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.lap === 1));
   }
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId + 1);
@@ -218,10 +230,19 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.equal(room.phase, 'racing');
   send(host, {type: 'resetResults'});
   assert.equal(room.series.races.length, 1);
-  for (let step = 0; step < 6100 && room.phase !== 'results'; step++) {
+  room.race.boats[host.player.slot].finishAt = 0;
+  Object.assign(room.race.boats[guest.player.slot], {x: .05, y: 2});
+  for (let step = 0; step < 599; step++) {
     now += 50;
     tick();
   }
+  assert.equal(room.phase, 'racing');
+  now += 50;
+  tick();
+  assert.equal(room.phase, 'results');
+  assert.equal(room.race.time, 30);
+  assert.equal(guest.messages.findLast(message => message.type === 'frames').frames.at(-1).boats[guest.player.slot].dnf, true);
+  assert.equal(room.series.races[1].results[guest.player.slot].status, 'DNF');
   assert.equal(room.series.races.length, 2);
   assert.equal(room.series.entries.length, 5);
   send(host, {type: 'resetResults'});

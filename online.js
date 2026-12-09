@@ -1,6 +1,6 @@
 'use strict';
 
-function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, onWindSettingsError}) {
+function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, getRaceFormat, onWindSettingsError}) {
   const form = document.getElementById('roomForm');
   const name = document.getElementById('playerName');
   const create = document.getElementById('roomCreate');
@@ -184,7 +184,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       return;
     }
     connect({type, name: name.value.trim(), code: invitedCode ?? '',
-      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.()} : {})});
+      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.(), raceFormat: getRaceFormat?.()} : {})});
   });
   start.addEventListener('click', () => send({type: 'start'}));
   function leave() {
@@ -237,7 +237,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
   } catch {}
   return {pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
     begin: raceId => send({type: 'begin', raceId}),
-    setWindSettings: (settings, boatSettings) => send({type: 'windSettings', settings, boatSettings}),
+    setWindSettings: (settings, boatSettings, raceFormat) => send({type: 'windSettings', settings, boatSettings, raceFormat}),
     resetResults: () => send({type: 'resetResults'}),
     rematch: raceId => send({type: 'rematch', raceId}), leave};
 }

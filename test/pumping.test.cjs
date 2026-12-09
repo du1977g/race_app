@@ -12,24 +12,32 @@ function setup(boatSettings){
  return {race,boat};
 }
 test('パンピングは上り・下りに設定した増加率を適用し、上りだけ風上へ5度向く',()=>{
- for(const [boatSettings,expected] of [[{pumpSpeedIncrease:10},1.1],[{},1.2],[{pumpSpeedIncrease:50},1.5]]){
+ for(const [boatSettings,expected] of [[{},[1.2,1.1]],[{upwindPumpSpeedIncrease:10,downwindPumpSpeedIncrease:50},[1.1,1.5]]]){
   for(const leg of ['upwind','downwind']){
    const normal=setup(),boost=setup(boatSettings);
    for(const {boat} of [normal,boost])boat.leg=leg;
    assert.equal(boost.race.pump(boost.boat),true);
    for(const {race} of [normal,boost])race.step(.05,.05,640,480);
    const distance=b=>Math.hypot((b.x-.5)*640,(b.y-.7)*480);
-   assert.ok(Math.abs(distance(boost.boat)/distance(normal.boat)-expected)<1e-8);
+   assert.ok(Math.abs(distance(boost.boat)/distance(normal.boat)-expected[leg==='upwind'?0:1])<1e-8);
    const difference=Math.abs(boost.boat.heading-normal.boat.heading)*180/Math.PI;
    assert.ok(Math.abs(difference-(leg==='upwind'?5:0))<1e-8);
   }
  }
 });
 test('艇速増加率は10〜50の整数を受け付ける',()=>{
- assert.equal(validateBoatSettings({pumpSpeedIncrease:31}).pumpSpeedIncrease,31);
- for(const pumpSpeedIncrease of [9,50.5,51,20.5]){
-  assert.throws(()=>validateBoatSettings({pumpSpeedIncrease}),RangeError);
+ for(const key of ['upwindPumpSpeedIncrease','downwindPumpSpeedIncrease','pumpSpeedIncrease']){
+  for(const speedIncrease of [9,50.5,51,20.5]){
+   assert.throws(()=>validateBoatSettings({[key]:speedIncrease}),RangeError);
+  }
  }
+});
+test('旧設定の共通増加率は両方に適用し、個別に指定した値を優先する',()=>{
+ const migrated=validateBoatSettings({pumpSpeedIncrease:31,jibeSeconds:2});
+ assert.equal(migrated.upwindPumpSpeedIncrease,31);
+ assert.equal(migrated.downwindPumpSpeedIncrease,31);
+ assert.equal(migrated.jibeSeconds,2);
+ assert.equal(validateBoatSettings({pumpSpeedIncrease:31,downwindPumpSpeedIncrease:12}).downwindPumpSpeedIncrease,12);
 });
 test('3秒で終了し重複発動不可、3回制限と次レースのリセット',()=>{
  const {race,boat}=setup();
