@@ -32,8 +32,10 @@ test('速度を途中で変えてもゲーム時間が飛ばず、同じ時刻�
  assert.equal(mixed.race.wind,normal.race.wind);assert.equal(mixed.race.speed,normal.race.speed);
  assert.deepEqual(mixed.race.boats.map(b=>[b.x,b.y,b.side]),normal.race.boats.map(b=>[b.x,b.y,b.side]));
 });
-test('通常のCPU対戦は自動レース速度に影響されず1倍で進む',()=>{
- const {race,context}=setup(4,false);advance(context,0,2000);assert.equal(race.time,2);
+test('CPU対戦も設定した1〜4倍の速度で進む',()=>{
+ for(const rate of [1,1.5,2,2.5,3,3.5,4]){
+  const {race,context}=setup(rate,false);advance(context,0,2000);assert.equal(race.time,2*rate);
+ }
 });
 test('描画間隔200ms・自動レース4倍でも小刻みに計算し、描画50msの場合と同じ位置になる',()=>{
  const slow=setup(4),fast=setup(4);advance(slow.context,0,2000,200);advance(fast.context,0,2000,50);

@@ -12,7 +12,10 @@ const hullOutline=[[0,-12],[7,8],[0,5],[-7,8]];
 const boatDotRadius=2;
 const hullStrokeWidth=1.2;
 const hullLength=hullOutline[1][1]-hullOutline[0][1];
-const leftCourseEdge=.05,rightCourseEdge=.95;
+function courseBounds(aspect,markY=.16){
+const halfWidth=(startLineY-markY)*aspect;
+return {left:startLineCenter-halfWidth,right:startLineCenter+halfWidth};
+}
 function limit(value,min,max){
 return Math.max(min,Math.min(max,value));
 }
@@ -562,6 +565,7 @@ for(let i=1;i<=64;i++){
   appendMarkRoutePoint(points,x,y);
 }
 boat.markRoute={startedAt:t-dt+fraction*dt,points,distance:0,segment:0,lowerSide,markX};
+boat.side=-lowerSide;boat.startTack=boat.side;
 boat.turning=false;boat.finishAssist=false;
 }
 function advanceMarkRounding(boat,distance,width,height){
@@ -583,7 +587,7 @@ if(Math.hypot(x-previousX,y-previousY)>1e-9)boat.heading=Math.atan2(x-previousX,
 if(route.distance>=total){
 boat.markRoute=null;
 if(route.lowerSide){
-  boat.lap=2;boat.leg='upwind';boat.side=route.lowerSide;boat.startTack=boat.side;
+  boat.lap=2;boat.leg='upwind';boat.side=-route.lowerSide;boat.startTack=boat.side;
   boat.tackCooldown=0;boat.windTackFor=0;
 }else{
   boat.leg='downwind';boat.side=1;
@@ -598,6 +602,7 @@ const aspect=height/width;
 const previousX=boat.x,previousY=boat.y;
 const markX=(previousX-markApproach.left)*width,markY=(previousY-markApproach.y)*height;
 const distance=velocity*dt;
+const {left:leftCourseEdge,right:rightCourseEdge}=courseBounds(aspect,markApproach.y);
 const dx=limit(previousX+Math.sin(heading)*aspect*distance,leftCourseEdge,rightCourseEdge)-previousX;
 const dy=-Math.cos(heading)*distance;
 if(boat.leg==='upwind'){
@@ -648,7 +653,7 @@ if(crossingX>=startLineLeft&&crossingX<=startLineRight){
 }else{
 boat.missedFinish=true;
 }
-}else if(boat.leg==='upwind'&&onMarkApproach(boat.y)&&((nextX<=leftCourseEdge&&nextX<previousX)||(nextX>=rightCourseEdge&&nextX>previousX))){
+}else if(boat.leg==='upwind'&&((nextX<=leftCourseEdge&&nextX<previousX)||(nextX>=rightCourseEdge&&nextX>previousX))){
 startAutomaticTack(boat);
 }
 boat.trail.push({x:boat.x,y:boat.y});
@@ -772,7 +777,7 @@ return {boats,markApproach,pump,rankedBoats,raceEnded,prepare,advanceCountdown,s
   setViewState(state){t=state.time;wind=signedDirection(state.wind);speed=state.speed;countdownWindTime=state.windTime<0?state.windTime:null;}
 };
 }
-Object.assign(exports,{createRace,onlineCourse,startLineY,startLineLeft,startLineRight,
+Object.assign(exports,{courseBounds,createRace,onlineCourse,startLineY,startLineLeft,startLineRight,
   gridSize,gridMeters,hullOutline,boatDotRadius,hullStrokeWidth,closeHauledAngle:defaultBoatSettings.upwindAngle,
   markRadius,markStrokeWidth,countdownSeconds,defaultWindSettings,windPresets,validateWindSettings,
   calculateWindDirection,windSequenceForSeed,normalizeDirection,signedDirection,limit});

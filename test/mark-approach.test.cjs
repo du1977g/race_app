@@ -65,13 +65,22 @@ test('上マーク接近だけではプレイヤーを自動タックさせな�
   }
 });
 
-test('上りの序盤は横のコース境界でもプレイヤー艇を強制タックさせない', () => {
-  const {boat,step}=setup();
-  Object.assign(boat,{x:.051,side:1});
-  for(let i=0;i<10;i++)step();
-  assert.equal(boat.x,.05);
-  assert.equal(boat.side,1);
-  assert.equal(boat.autoTackUntil,0);
+test('海面幅は上下間距離の2倍で、両端で強制タックする', () => {
+  const {courseBounds,startLineY}=require('../race-engine');
+  for(const format of ['A','B'])for(const aspect of [.5,.75,1.2]){
+    const bounds=courseBounds(aspect);
+    assert.ok(Math.abs((bounds.right-bounds.left)-2*(startLineY-.16)*aspect)<1e-10);
+    assert.ok(Math.abs((bounds.left+bounds.right)/2-.5)<1e-10);
+  }
+  for(const format of ['A','B'])for(const side of [1,-1]){
+    const {race,boat,step}=setup(format);
+    const bounds=courseBounds(height/width,race.markApproach.y);
+    Object.assign(boat,{x:side===1?bounds.left+.0001:bounds.right-.0001,side});
+    step();
+    assert.equal(boat.side,-side);
+    assert.equal(boat.turning,true);
+    assert.ok(boat.autoTackUntil>0);
+  }
 });
 
 test('手動タックでは自動タック表示を出さない', () => {

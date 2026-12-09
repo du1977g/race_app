@@ -139,6 +139,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <button class="wind-settings-tab" type="button" role="tab" id="windBoatTab" aria-controls="windBoatPanel" aria-selected="false" tabindex="-1">艇の設定</button>
 </div>
 <section id="windRacePanel" role="tabpanel" aria-labelledby="windRaceTab" tabindex="0">
+<div class="wind-setting"><label for="racePlaybackRate">レースの再生速度（CPU対戦・自動レース）</label><input id="racePlaybackRate" type="range" min="1" max="4" step="0.5" value="1" style="--range-fill:0%"><output id="racePlaybackRateValue" for="racePlaybackRate">1倍</output></div>
 <fieldset class="race-format-options" id="raceFormatOptions" aria-label="レース形式">
 <label><input type="radio" name="raceFormat" value="A" checked><strong>レースA</strong><small>上マークを1回まわってフィニッシュ</small></label>
 <label><input type="radio" name="raceFormat" value="B"><strong>レースB</strong><small>上マーク、下マーク、上マークの順に回ってフィニッシュ</small></label>
@@ -359,6 +360,8 @@ if(twoLaps){
 }
 const mapLeft=-view.x/view.zoom,mapTop=-view.y/view.zoom,mapRight=mapLeft+w/view.zoom,mapBottom=mapTop+h/view.zoom;
 drawVectorWind(w,h,mapLeft,mapTop,mapRight,mapBottom);
+
+
 ctx.strokeStyle='#dce0e5';ctx.lineWidth=1;ctx.setLineDash([]);
 for(let gridY=Math.floor(mapTop/gridSize)*gridSize;gridY<=mapBottom;gridY+=gridSize){ctx.beginPath();ctx.moveTo(mapLeft,gridY);ctx.lineTo(mapRight,gridY);ctx.stroke();}
 for(let gridX=Math.floor(mapLeft/gridSize)*gridSize;gridX<=mapRight;gridX+=gridSize){ctx.beginPath();ctx.moveTo(gridX,mapTop);ctx.lineTo(gridX,mapBottom);ctx.stroke();}
@@ -478,7 +481,7 @@ countingDown=false;running=true;last=startAt;recordRaceFrame();toast('レース�
 }
 if(!running)return;
 const elapsed=Math.max(0,Math.min(.25,(now-last)/1000)),viewW=soloCourse.width,viewH=soloCourse.height;
-last=now;localSimulationTime+=elapsed*(spectating?spectateRate:1);
+last=now;localSimulationTime+=elapsed*spectateRate;
 // Keep the physics step at 50 ms at every viewing speed.
 while((localStep+1)*.05<=localSimulationTime+1e-9){
   localStep++;race.step(localStep*.05,.05,viewW,viewH);syncLocalRace();
@@ -639,7 +642,15 @@ function selectWindSettingsTab(tab,focus=false){
 function canEditWindSettings(){
   return !online||online.connected&&online.players.some(player=>player.slot===online.slot&&player.host);
 }
+function updatePlaybackRateControl(){
+  $('racePlaybackRate').value=String(spectateRate);
+  $('racePlaybackRate').style.setProperty('--range-fill',100*(spectateRate-1)/3+'%');
+  $('racePlaybackRateValue').textContent=spectateRate+'倍';
+}
 function renderWindSettings(){
+  updatePlaybackRateControl();
+  $('racePlaybackRate').disabled=Boolean(online);
+  $('racePlaybackRateValue').textContent=spectateRate+'倍';
   const editable=canEditWindSettings();
   for(const input of $('raceFormatOptions').querySelectorAll('input')){
     input.disabled=!editable;
@@ -736,11 +747,19 @@ if(race.pump(ownBoat())){updateRaceButton();draw();}
 $('replayBack').addEventListener('click',()=>seekReplay(-replaySkipSeconds));
 $('replayPause').addEventListener('click',toggleReplayPause);
 $('replayForward').addEventListener('click',()=>seekReplay(replaySkipSeconds));
+$('racePlaybackRate').addEventListener('input',()=>{
+  if(online)return;
+  if(running&&!replaying)frame(performance.now());
+  spectateRate=Number($('racePlaybackRate').value);
+  updatePlaybackRateControl();
+  $('spectateRate').value=String(spectateRate);
+});
 $('spectateRate').addEventListener('change',()=>{
   const rate=Number($('spectateRate').value);
   if(![1,2,4].includes(rate)){$('spectateRate').value=String(spectateRate);return;}
   if(spectating&&running&&!replaying)frame(performance.now());
   spectateRate=rate;
+  updatePlaybackRateControl();
 });
 $('replay').addEventListener('click',()=>{if(replaying)stopReplay();else startReplay();});$('tack').addEventListener('click',raceAction);$('spectate').addEventListener('click',toggleSpectate);window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target?.closest?.('button,input,textarea,select,summary,[contenteditable]')){e.preventDefault();if(!e.repeat)raceAction()}});race.randomizeStartPositions();prepareLocalRace();fit();
 $('rematch').addEventListener('click',()=>{

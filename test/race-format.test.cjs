@@ -20,6 +20,8 @@ test('レースBは通過した側の下マークを外側から回航し、2周
     Object.assign(boat,{x:.5+side*.025,y:startLineY-.001,leg:'downwind',side});
     step();
     assert.equal(boat.markRoute.lowerSide,side);
+    assert.equal(boat.side,-side,'ライン到達時点でタックを切り替える');
+    assert.equal(boat.startTack,-side);
     const arc=boat.markRoute.points.filter(point=>side*point.x>0);
     assert.ok(arc.length>0);
     assert.ok(arc.every(point=>Math.abs(Math.hypot(point.x,point.y)-8)<1e-8));
@@ -31,6 +33,10 @@ test('レースBは通過した側の下マークを外側から回航し、2周
     assert.equal(boat.markRoute,null);
     assert.equal(boat.lap,2);
     assert.equal(boat.leg,'upwind');
+    assert.equal(boat.side,-side,'左マーク後はスターボード、右マーク後はポートで上る');
+    assert.equal(boat.startTack,-side);
+    assert.ok(side*Math.sin(boat.heading)>0);
+    assert.ok(Math.cos(boat.heading)>0);
     assert.ok(side*(boat.x-markX)>0);
     assert.ok(boat.y<startLineY);
     Object.assign(boat,{x:.5,y:startLineY-.001,leg:'downwind'});
