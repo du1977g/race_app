@@ -9,10 +9,10 @@ const {createRace, defaultWindSettings} = require('../race-engine');
 
 const width = 640, height = 480, dt = .05;
 const source = readFileSync(join(__dirname, '../race-engine.js'), 'utf8');
-function setup(format = 'A') {
+function setup(format = 'A', cpuProfiles = false) {
   const context = vm.createContext({module: {exports: {}}, crypto: globalThis.crypto});
   vm.runInContext(source.replace('return {boats,markApproach,', 'return {advanceFleet,boats,markApproach,'), context);
-  const race = context.module.exports.createRace({spatialSpeed:false});
+  const race = context.module.exports.createRace({spatialSpeed:false,cpuProfiles});
   race.randomizeStartPositions();
   race.prepare(height / width, {format, seed:14});
   race.markApproach.left = .5;
@@ -57,34 +57,11 @@ test('上マーク側の5分の1に達する前は、以前の制限線を越え
   }
 });
 
-test('レースAとBの各上りで、左右から自動タックして上マークを回航する', () => {
-  for (const [format,lap] of [['A',1],['B',1],['B',2]]) for (const side of [-1, 1]) {
-    const {race, boat, step} = setup(format);
-    const y = (.87-race.markApproach.y)*height/5;
-    const x = side*(y+15)*Math.tan(55*Math.PI/180);
-    Object.assign(boat, {x:.5+x/width, y:race.markApproach.y+y/height+.001, side:-side, lap});
-    step();
-    assert.equal(boat.side, -side);
-    assert.equal(boat.autoTackUntil, 0);
-    boat.y=race.markApproach.y+y/height-.001;
-    let rounded=false,reachedEastRay=false;
-    for(let i=0;i<700&&boat.leg==='upwind';i++){
-      step();
-      if(boat.markAssist&&!reachedEastRay){
-        reachedEastRay=true;
-        assert.equal(boat.y,race.markApproach.y);
-        assert.ok((boat.x-race.markApproach.left)*width>=8);
-      }
-      if(boat.markRoute){
-        rounded=true;
-        assert.equal(boat.side,1);
-        assert.equal(boat.turning,false);
-      }
-    }
-    assert.ok(reachedEastRay&&rounded);
-    assert.equal(boat.leg, 'downwind');
-    assert.equal(boat.lap, lap);
-    assert.equal(boat.markAssist, false);
+test('上マーク接近だけではプレイヤーを自動タックさせない',()=>{
+  for(const [format,lap] of [['A',1],['B',1],['B',2]])for(const side of [1,-1]){
+    const {race,boat,step}=setup(format);
+    Object.assign(boat,{x:.5+side*60/width,y:race.markApproach.y+30/height,side,lap});
+    step();assert.equal(boat.side,side);assert.equal(boat.autoTackUntil,0);assert.equal(boat.markAssist,false);
   }
 });
 
@@ -97,23 +74,61 @@ test('上りの序盤は横のコース境界でもプレイヤー艇を強制�
   assert.equal(boat.autoTackUntil,0);
 });
 
-test('風向が振れてレイラインを通り過ぎた場合も、上マーク付近の補助で回航できる', () => {
-  const {race, boat, step} = setup('B');
-  Object.assign(boat, {x:.5+100/width, y:race.markApproach.y+20/height, side:-1, lap:2});
-  step();
-  assert.equal(boat.markAssist,false);
-  for (let i=0; i<700 && boat.leg==='upwind'; i++) step(i%2===0?40:-35);
-  assert.equal(boat.leg, 'downwind');
-  assert.equal(boat.lap, 2);
-  assert.equal(boat.markAssist, false);
-});
-
 test('手動タックでは自動タック表示を出さない', () => {
   const {race, boat, step} = setup();
   assert.equal(race.maneuver(boat), true);
   step();
   assert.equal(boat.turning, true);
   assert.equal(boat.autoTackUntil, 0);
+});
+
+test('CPUはポートから緑線へ届く時点で最後のタックを始め、タックし直さず回航する',()=>{
+  for(const [format,lap] of [['A',1],['B',1],['B',2]])for(const profiles of [false,true])for(const wind of [-20,0,20]){
+    const {race,boat,step}=setup(format,profiles);
+    const starboard=(wind-55)*Math.PI/180;
+    const edge=6+1.5/2,y=5;
+    const x=edge-Math.tan(starboard)*(y+8)+1;
+    Object.assign(boat,{human:false,side:-1,lap,x:.5+x/width,y:race.markApproach.y+y/height,tackCooldown:100});
+    if(boat.cpuProfile)boat.cpuState={reference:wind,lastTackAt:0,tacticalTacks:0,forcedTacks:0};
+    step(wind);
+    assert.equal(boat.side,1,`${format}/${lap}, profiles=${profiles}, wind=${wind}`);
+    assert.equal(boat.turning,true);
+    assert.equal(boat.markAssist,false,'濃紺線に触れる前にタックする');
+    for(let i=0;i<300&&boat.leg==='upwind';i++){
+      step(wind);assert.equal(boat.side,1,'最後のタックを取り消さない');
+    }
+    assert.equal(boat.leg,'downwind');assert.equal(boat.lap,lap);
+  }
+});
+
+test('同じ進入位置でもプレイヤーの最後のタックは自動化しない',()=>{
+  const {race,boat,step}=setup();
+  Object.assign(boat,{human:true,side:-1,x:.5+20/width,y:race.markApproach.y+5/height});
+  step();assert.equal(boat.side,-1);assert.equal(boat.turning,false);
+});
+
+test('CPUは左右の制限線へ向かう進路を早めに変え、接触せず上マークを回航する',()=>{
+  for(const [format,lap] of [['A',1],['B',1],['B',2]])for(const profiles of [false,true])for(const wind of [-20,0,20]){
+    for(const [x,y,side] of [[-60,20,1],[-60,15,-1],[70,-10,-1],[70,20,1]]){
+      const {race,boat,step}=setup(format,profiles);
+      Object.assign(boat,{human:false,side,lap,x:.5+x/width,y:race.markApproach.y+y/height,tackCooldown:100});
+      for(let i=0;i<600&&boat.leg==='upwind';i++){
+        step(wind);
+        assert.equal(boat.markAssist,false,`${format}/${lap}, profiles=${profiles}, wind=${wind}, start=${x},${y},${side}`);
+      }
+      assert.equal(boat.leg,'downwind');assert.equal(boat.lap,lap);
+    }
+  }
+});
+
+test('最後のタック中に風が振れても、緑線へ届く間はタックを取り消さない',()=>{
+  const {race,boat,step}=setup('B',true);
+  Object.assign(boat,{human:false,side:-1,x:.5+27/width,y:race.markApproach.y+5/height,lap:2});
+  step(0);assert.equal(boat.side,1);assert.equal(boat.turning,true);
+  for(let i=0;i<100&&boat.leg==='upwind';i++){
+    step(-10);assert.equal(boat.side,1);assert.equal(boat.markAssist,false);
+  }
+  assert.equal(boat.leg,'downwind');
 });
 
 test('複数の画面幅でCPU艇がレースAとBを完走する', () => {

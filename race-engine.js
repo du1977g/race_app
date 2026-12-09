@@ -17,10 +17,8 @@ function limit(value,min,max){
 return Math.max(min,Math.min(max,value));
 }
 const markRadius=6,markStrokeWidth=1.5;
-const markCaptureRadius=markRadius+hullLength;
-const upperMarkExclusionRadius=8;
-const upperMarkBoundaryY=markRadius+markStrokeWidth/2;
-const upperMarkPassHeight=12;
+const upperMarkEdge=markRadius+markStrokeWidth/2;
+const upperMarkBlueHeight=20;
 const onlineCourse={width:640,height:480};
 const countdownSeconds=3;
 const defaultWindSettings=Object.freeze({amplitude:20,period:20,irregularity:50});
@@ -395,64 +393,40 @@ if(outward>laneWidth&&approachGain>0)return true;
 const windTack=boat.windTackFor+1e-9>=tactics.windDelay&&outward>-laneWidth;
 return windTack||approachGain>(active ? .025 : .18)*aspect;
 }
-function markApproachHeading(boat,heading,dt,width,height){
-const x=(boat.x-markApproach.left)*width,y=(boat.y-markApproach.y)*height;
-if(boat.markAssist){
-  const sector=boat.markEntry?.sector??upperMarkSector();
-  return sector?assistUpperMark(boat,dt,x,y,sector):undefined;
-}
-
-// Until reaching the east ray, keep normal close-hauled headings. A tack
-// can put the boat on a course to cross the ray clear of the buoy.
-const opposite=sailingHeading(boat,-boat.side);
-const reach=Math.hypot(x,y)+markCaptureRadius;
-const ax=Math.sin(heading),ay=Math.cos(heading),bx=Math.sin(opposite),by=Math.cos(opposite);
-const currentLimit=upperMarkObstacle(x,y,ax*reach,-ay*reach);
-const oppositeLimit=upperMarkObstacle(x,y,bx*reach,-by*reach);
-const currentEntry=upperMarkAssistEntry(x,y,ax*reach,-ay*reach);
-const oppositeEntry=upperMarkAssistEntry(x,y,bx*reach,-by*reach);
-const currentHits=currentEntry!==null&&currentEntry<currentLimit;
-const oppositeHits=oppositeEntry!==null&&oppositeEntry<oppositeLimit;
-const currentCrossX=currentHits?x+ax*reach*currentEntry:Infinity;
-const oppositeCrossX=oppositeHits?x+bx*reach*oppositeEntry:Infinity;
-const nearerRay=oppositeCrossX+markCaptureRadius<currentCrossX;
-const wideApproach=currentCrossX>markCaptureRadius*3&&x<markCaptureRadius*2&&!nearerRay;
-if(!boat.human&&((!currentHits&&!oppositeHits)||wideApproach)){
-  const waypoint=upperMarkWaypoint(x,y,markCaptureRadius,-upperMarkExclusionRadius);
-  return Math.atan2(waypoint.x-x,y-waypoint.y);
-}
-if(currentHits&&!nearerRay)return heading;
-const needsEast=x<markCaptureRadius||currentLimit!==Infinity;
-const betterHeading=needsEast?bx>ax+1e-6:by>ay+1e-6;
-const tackInterval=boatSettings.tackSeconds+2;
-if((nearerRay||!currentHits&&betterHeading)&&t-(boat.rayTackAt??-Infinity)>=tackInterval){
-  startAutomaticTack(boat);
-  boat.rayTackAt=t;
+function cpuFinalMarkHeading(boat,dt,width,height){
+if(!onMarkApproach(boat.y))return;
+const greenX=markApproach.left+upperMarkEdge/width;
+const targetY=markApproach.y-8/height,aspect=height/width;
+const entryHeading=Math.atan2((greenX-boat.x)/aspect,boat.y-targetY);
+const relative=signedDirection(entryHeading*180/Math.PI-wind);
+// Use the actual entry ray, rather than the buoy center, for both tacks.
+// Once it is reachable on starboard, sail directly to a point below blue.
+const canEnter=boat.x>greenX&&relative<=-upwindAngle(boat)&&relative>-180;
+const starboard=sailingHeading(boat,1);
+// Keep an 8px band between choosing the final tack and abandoning it, so a
+// wind shift during the stationary turn does not cause repeated tack reversals.
+const canHold=boat.side===1&&boat.x>greenX&&Math.sin(starboard)<0&&Math.cos(starboard)>0&&
+  (boat.y<=markApproach.y||interceptAt(boat,starboard,markApproach.y,aspect)>=greenX);
+const desiredSide=canEnter||canHold?1:-1;
+if(boat.side!==desiredSide){
+  beginTurn(boat);
   advanceTurn(boat,dt);
   return boat.heading;
 }
-return heading;
+if(canEnter)return entryHeading;
+if(canHold)return starboard;
+const port=sailingHeading(boat,-1);
+// If close-hauled port would meet red before clearing its eastern endpoint,
+// bear away toward an eastern gate below red. This also recovers a boat that
+// is already above red on the wrong side without using the line assistance.
+const redIntercept=Math.cos(port)>0?interceptAt(boat,port,markApproach.y,aspect):-Infinity;
+if(boat.x<=greenX&&(boat.y<=markApproach.y||redIntercept<=greenX+2/width)){
+  const gateX=greenX+10/width,gateY=markApproach.y+8/height;
+  const gateHeading=Math.atan2((gateX-boat.x)/aspect,boat.y-gateY);
+  const gateRelative=signedDirection(gateHeading*180/Math.PI-wind);
+  if(gateRelative>=upwindAngle(boat)&&gateRelative<180)return gateHeading;
 }
-function assistUpperMark(boat,dt,x,y,sector){
-if(!boat.markEntry){
-  boat.markEntry={sector,final:false,waypoint:null};
-}
-const entry=boat.markEntry;
-if(x>=markCaptureRadius-1e-6&&onUpperMarkPass(y)){
-  entry.final=true;
-  entry.waypoint=null;
-}
-if(entry.final){
-  if(boat.side!==1){
-    startAutomaticTack(boat);
-    advanceTurn(boat,dt);
-    return boat.heading;
-  }
-  return -Math.PI/2;
-}
-const waypoint=upperMarkWaypoint(x,y,markCaptureRadius,-upperMarkPassHeight);
-entry.waypoint=waypoint;
-return Math.atan2(waypoint.x-x,y-waypoint.y);
+return port;
 }
 function steerBoat(boat,dt,width,height){
 const aspect=height/width;
@@ -479,10 +453,12 @@ boat.heading=heading;
 return heading;
 }
 const heading=sailingHeading(boat);
-if(boat.markAssist||onMarkApproach(boat.y))return boat.heading=markApproachHeading(boat,heading,dt,width,height);
+if(boat.markAssist)return boat.heading=boat.markAssist==='red'?Math.PI/2:-Math.PI/2;
 if(!boat.trail)boat.trail=[{x:boat.x,y:boat.y}];
 let bearing=heading;
 if(!boat.human){
+const finalHeading=cpuFinalMarkHeading(boat,dt,width,height);
+if(finalHeading!==undefined)return boat.heading=finalHeading;
 if(boat.cpuProfile){
   bearing=tacticalHeading(boat,heading,aspect);
   if(boat.turning){advanceTurn(boat,dt);return boat.heading;}
@@ -506,7 +482,7 @@ return bearing;
 }
 function portSpeedFactor(port,motions,width,height){
 const {boat,vx,vy}=port;
-const lookahead=4,slowdownWindow=.10,crossingGap=.10;
+const lookahead=2,slowdownWindow=.10,crossingGap=.10;
 let factor=1;
 for(const starboard of motions){
 const other=starboard.boat;
@@ -535,101 +511,38 @@ const delta=Math.atan2(Math.sin(boat.heading-previous),Math.cos(boat.heading-pre
 const step=Math.PI*dt;
 boat.displayHeading=Math.abs(delta)<=step&&!nearMark?null:previous+limit(delta,-step,step);
 }
-function upperMarkSector(){
-const bearing=signedDirection(windAt(markApproach.left,markApproach.y).direction)*Math.PI/180;
-if(Math.abs(bearing)>=Math.PI/2)return null;
-return {end:Math.max(-Math.PI,bearing-Math.PI)};
+function startMarkRounding(boat,fraction,dt,width,height){
+const x=(boat.x-markApproach.left)*width,y=(boat.y-markApproach.y)*height;
+const radius=Math.hypot(x,y),startAngle=Math.atan2(y,x);
+// Screen coordinates: decreasing angles travel counterclockwise. Exit on the
+// west side relative to the local wind, then resume normal downwind sailing.
+let exitAngle=signedDirection(windAt(markApproach.left,markApproach.y).direction)*Math.PI/180-Math.PI;
+while(exitAngle>=startAngle)exitAngle-=2*Math.PI;
+const points=[{x,y,distance:0}];
+for(let i=1;i<=256;i++){
+  const angle=startAngle+(exitAngle-startAngle)*i/256;
+  appendMarkRoutePoint(points,Math.cos(angle)*radius,Math.sin(angle)*radius);
 }
-function upperMarkObstacle(x,y,dx,dy){
-// The horizontal ray blocks only northbound crossings on the west of the buoy.
-const epsilon=1e-6;
-let first=Infinity;
-if(dy<0&&y>=upperMarkBoundaryY-epsilon&&y+dy<upperMarkBoundaryY){
-  const hit=Math.max(0,(upperMarkBoundaryY-y)/dy);
-  if(x+dx*hit<=0)first=hit;
+boat.markRoute={startedAt:t-dt+fraction*dt,points,distance:0,segment:0};
+boat.turning=false;boat.markAssist=false;boat.finishAssist=false;
 }
-// Sweep the boat's center against the exclusion circle, including fast steps.
-const radius=upperMarkExclusionRadius+epsilon;
-const a=dx*dx+dy*dy,b=x*dx+y*dy,c=x*x+y*y-radius*radius;
-if(b>=0||a===0)return first;
-if(c<=0)return 0;
-const discriminant=b*b-a*c;
-if(discriminant<0)return first;
-const hit=c/(-b+Math.sqrt(discriminant));
-return hit<=1?Math.min(first,hit):first;
+// Swept intersections catch contact even when a fast step crosses several lines.
+function upperMarkContact(x,y,dx,dy){
+const epsilon=1e-8,events=[];
+if(dx<0&&x>=upperMarkEdge-epsilon){
+  const f=(upperMarkEdge-x)/dx;
+  if(f>=-epsilon&&f<=1+epsilon&&y+dy*f<=epsilon)events.push({kind:'green',fraction:limit(f,0,1)});
 }
-function upperMarkWaypoint(x,y,targetX,targetY){
-const target={x:targetX,y:targetY};
-if(upperMarkObstacle(x,y,targetX-x,targetY-y)===Infinity)return target;
-const margin=upperMarkExclusionRadius+2;
-const points=[target,{x:-margin,y:-margin},{x:margin,y:-margin},
-  {x:margin,y:margin},{x:-margin,y:margin}];
-const distances=[0,...points.slice(1).map(()=>Infinity)];
-// A reachable route around the circle and the ray uses at most four corners.
-for(let pass=1;pass<points.length;pass++){
-  for(let i=1;i<points.length;i++){
-    const from=points[i];
-    for(const [j,to] of points.entries()){
-      const dx=to.x-from.x,dy=to.y-from.y;
-      const distance=Math.hypot(dx,dy)+distances[j];
-      if(distance<distances[i]&&upperMarkObstacle(from.x,from.y,dx,dy)===Infinity)distances[i]=distance;
+if(dy<-epsilon){
+  for(const [kind,lineY] of [['red',0],['blue',-upperMarkBlueHeight]]){
+    if(kind==='red'&&x>=upperMarkEdge-epsilon&&dx>0)continue;
+    const f=(lineY-y)/dy,crossX=x+dx*f;
+    if(f>=-epsilon&&f<=1+epsilon&&(kind==='red'?crossX<=upperMarkEdge+epsilon:crossX>=upperMarkEdge-epsilon)){
+      events.push({kind,fraction:limit(f,0,1)});
     }
   }
 }
-let waypoint=target,best=Infinity;
-for(let i=1;i<points.length;i++){
-  const point=points[i],dx=point.x-x,dy=point.y-y;
-  const distance=Math.hypot(dx,dy)+distances[i];
-  if(distance<best&&upperMarkObstacle(x,y,dx,dy)===Infinity){
-    waypoint=point;best=distance;
-  }
-}
-return waypoint;
-}
-function upperMarkAssistEntry(x,y,dx,dy){
-const edge=markRadius+markStrokeWidth/2;
-if(Math.abs(y)<1e-9&&x>=edge)return 0;
-if(Math.abs(dy)<1e-12)return null;
-const fraction=-y/dy;
-return fraction>=0&&fraction<=1&&x+dx*fraction>=edge?fraction:null;
-}
-function beginUpperMarkAssist(boat,fromX,dx,fraction){
-boat.x=fromX+dx*fraction;
-boat.y=markApproach.y;
-boat.markAssist=true;
-boat.trail.push({x:boat.x,y:boat.y});
-}
-function upperMarkSlide(x,y,dx,dy){
-const distanceSquared=x*x+y*y;
-const onRay=x<=1e-6&&Math.abs(y-upperMarkBoundaryY)<=1e-6;
-if(dy<0&&onRay&&distanceSquared>(upperMarkExclusionRadius+2e-6)**2)return {dx,dy:0};
-// Preserve the tangential component of motion when the hull center meets a boundary.
-const inward=Math.min(0,(x*dx+y*dy)/distanceSquared);
-const outward=1e-6/Math.sqrt(distanceSquared);
-return {dx:dx+(outward-inward)*x,dy:dy+(outward-inward)*y};
-}
-function onUpperMarkPass(y){
-return y<=-upperMarkPassHeight+1e-6&&y>=-markCaptureRadius-1e-6;
-}
-function markRoundingEntry(x,y,dx,dy){
-// Start at 12 o'clock on the westbound crossing, at the incoming height.
-if(dx>=0||x<0||x+dx>=0)return null;
-const fraction=-x/dx;
-return onUpperMarkPass(y+dy*fraction)?fraction:null;
-}
-function startMarkRounding(boat,fraction,dt,height,sector){
-const radius=(markApproach.y-boat.y)*height;
-const northAngle=-Math.PI/2,exitAngle=sector.end;
-// Measure the curve once. Advancing by sailing distance keeps rounding at the
-// same speed as the upwind leg, independently of curve length and elapsed time.
-const points=[{x:0,y:-radius,distance:0}];
-for(let i=1;i<=256;i++){
-  const angle=northAngle+(exitAngle-northAngle)*i/256;
-  const y=i===256&&exitAngle===-Math.PI?0:Math.sin(angle)*radius;
-  appendMarkRoutePoint(points,Math.cos(angle)*radius,y);
-}
-boat.markRoute={startedAt:t-dt+fraction*dt,points,distance:0,segment:0};
-boat.markAssist=false;boat.markEntry=null;boat.finishAssist=false;
+return events.sort((a,b)=>a.fraction-b.fraction)[0];
 }
 function appendMarkRoutePoint(points,x,y){
 const previous=points.at(-1);
@@ -684,44 +597,40 @@ if(velocity===0||dt===0)return;
 const aspect=height/width;
 const previousX=boat.x,previousY=boat.y;
 const markX=(previousX-markApproach.left)*width,markY=(previousY-markApproach.y)*height;
-const waypoint=boat.markEntry?.waypoint;
-const distance=waypoint?Math.min(velocity*dt,Math.hypot(waypoint.x-markX,waypoint.y-markY)/height):velocity*dt;
+const distance=velocity*dt;
 const dx=limit(previousX+Math.sin(heading)*aspect*distance,leftCourseEdge,rightCourseEdge)-previousX;
 const dy=-Math.cos(heading)*distance;
-const obstacle=upperMarkObstacle(markX,markY,dx*width,dy*height);
-const mayStart=boat.leg==='upwind'&&!boat.markAssist;
-const arrival=mayStart?upperMarkAssistEntry(markX,markY,dx*width,dy*height):null;
-if(arrival!==null&&arrival<=obstacle){
-  beginUpperMarkAssist(boat,previousX,dx,arrival);
-  return;
-}
-const mayRound=boat.leg==='upwind'&&boat.side===1&&!boat.turning&&boat.markEntry?.final;
-const sector=mayRound?(boat.markEntry?.sector??upperMarkSector()):null;
-const entry=sector?markRoundingEntry(markX,markY,dx*width,dy*height):null;
-if(entry!==null&&entry<obstacle){
-boat.x=markApproach.left;
-boat.y=previousY+dy*entry;
-startMarkRounding(boat,entry,dt,height,sector);
-boat.trail.push({x:boat.x,y:boat.y});
-advanceMarkRounding(boat,velocity*height*dt*(1-entry),width,height);
-return;
-}
-const travel=Math.min(1,obstacle);
-boat.x=previousX+dx*travel;boat.y=previousY+dy*travel;
-if(mayStart&&travel<1){
-  const x=markX+dx*width*travel,y=markY+dy*height*travel;
-  const slide=upperMarkSlide(x,y,dx*width*(1-travel),dy*height*(1-travel));
-  const slideX=limit(boat.x+slide.dx/width,leftCourseEdge,rightCourseEdge)-boat.x;
-  const nextObstacle=upperMarkObstacle(x,y,slideX*width,slide.dy);
-  const slideArrival=upperMarkAssistEntry(x,y,slideX*width,slide.dy);
-  boat.trail.push({x:boat.x,y:boat.y});
-  if(slideArrival!==null&&slideArrival<=nextObstacle){
-    beginUpperMarkAssist(boat,boat.x,slideX,slideArrival);
+if(boat.leg==='upwind'){
+  // A port boat follows red to its eastern endpoint, then resumes close-hauled.
+  if(boat.markAssist==='red'){
+    const target=markApproach.left+upperMarkEdge/width;
+    if(previousX+dx>=target){
+      const fraction=dx>0?limit((target-previousX)/dx,0,1):0;
+      boat.x=target;boat.y=markApproach.y;boat.markAssist=false;
+      boat.trail.push({x:boat.x,y:boat.y});
+      moveBoat(boat,sailingHeading(boat),velocity,dt*(1-fraction),width,height);
+      return;
+    }
+  }
+  const contact=upperMarkContact(markX,markY,dx*width,dy*height);
+  if(contact){
+    const {kind,fraction}=contact;
+    boat.x=previousX+dx*fraction;boat.y=previousY+dy*fraction;
+    boat.trail.push({x:boat.x,y:boat.y});
+    if(kind==='green'){
+      startMarkRounding(boat,fraction,dt,width,height);
+      advanceMarkRounding(boat,velocity*height*dt*(1-fraction),width,height);
+    }else{
+      boat.y=markApproach.y-(kind==='blue'?upperMarkBlueHeight/height:0);
+      boat.markAssist=kind;
+      const forcedSide=kind==='red'?1:-1;
+      if(boat.side===forcedSide)startAutomaticTack(boat);
+      else moveBoat(boat,kind==='red'?Math.PI/2:-Math.PI/2,velocity,dt*(1-fraction),width,height);
+    }
     return;
   }
-  const fraction=Math.min(1,nextObstacle);
-  boat.x+=slideX*fraction;boat.y+=slide.dy/height*fraction;
 }
+boat.x=previousX+dx;boat.y=previousY+dy;
 const nextX=boat.x;
 if(boat.leg==='downwind'&&previousY<startLineY&&boat.y>=startLineY){
 const fraction=(startLineY-previousY)/(boat.y-previousY);
@@ -798,8 +707,8 @@ function randomizeStartPositions(){
 function resetBoats(){
 t=0;
 observedWind=[];
-boats.forEach(b=>{b.cpuState=null;delete b.localWind;delete b.observedWind;delete b.rayTackAt;});
-boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.markAssist=false;b.markEntry=null;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.tackCooldown=0;b.windTackFor=0;});
+boats.forEach(b=>{b.cpuState=null;delete b.localWind;delete b.observedWind;});
+boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.markAssist=false;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.tackCooldown=0;b.windTackFor=0;});
 }
 
 function prepare(aspect,raceOptions={}){
