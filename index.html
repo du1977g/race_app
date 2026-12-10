@@ -17,8 +17,8 @@ body{background:linear-gradient(145deg,#ffffff,#edf5ff);color:var(--white)}.logo
 .map-ranking .place{font-size:12px;font-weight:700;line-height:1.2}
 .map-ranking svg{width:14px;height:18px}
 .map-ranking .boat-gap{position:absolute;top:50%;left:calc(100% + var(--ranking-gap) / 2);transform:translate(-50%,-50%);color:#41658a;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-.replay-controls{position:absolute;top:0;left:4px;right:4px;z-index:2;display:flex;justify-content:center;gap:4px;pointer-events:none}
-.start-countdown{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;color:#176ad1;font:800 64px Manrope,sans-serif}.start-countdown span{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#ffffffe6;box-shadow:0 4px 20px #215ca026}
+.restart-race{position:absolute;top:8px;left:8px;z-index:4;min-height:40px;background:#fffffff2}.restart-race:disabled{opacity:.5;cursor:default}.replay-controls{position:absolute;top:0;left:4px;right:4px;z-index:2;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.race-actions [aria-pressed="true"]{outline:3px solid #ffb66e;outline-offset:2px}.start-countdown{position:absolute;inset:8px 0 auto;z-index:3;display:grid;justify-items:center;pointer-events:none;color:#176ad1;font:800 40px Manrope,sans-serif}.start-countdown span{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#ffffffe6;box-shadow:0 4px 20px #215ca026}
 .replay-button{pointer-events:auto;min-height:30px;height:30px;padding:2px clamp(3px,1.5vw,12px);white-space:nowrap;font-size:clamp(10px,3.5vw,13px);border:1px solid #176ad1;border-radius:8px;background:#ffffff;color:#176ad1;font-weight:700;cursor:pointer;touch-action:manipulation}.replay-button[hidden]{display:none}
 .online-panel{margin-bottom:16px;padding:10px 14px;border:1px solid #bfd6ef;border-radius:10px;background:#fff}
 .online-panel summary{cursor:pointer;font-weight:800}
@@ -42,7 +42,7 @@ body{background:linear-gradient(145deg,#ffffff,#edf5ff);color:var(--white)}.logo
 button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-offset:4px}
 .play-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.play-header .btn{flex:0 1 140px;min-width:0}
 .boat-profile{padding:16px 0;border-bottom:1px solid var(--line)}.boat-profile h3{margin:0 0 8px;font-size:18px}.boat-profile p{margin:6px 0;line-height:1.8;font-size:14px}.boat-profile dl{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:13px}.boat-profile dl div{display:flex;gap:8px}.boat-profile dd{margin:0;font-weight:700}@media(max-width:500px){.play-header .btn{padding:10px 6px;font-size:12px}}
-.spectator-controls{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;max-width:calc(100% - 152px)}.canvas-wrap .spectator-controls .spectate-btn{position:static}.spectator-rate{position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #96bce8;border-radius:8px;background:#fffffff0;color:#174c70;font-size:12px}.spectator-rate select{padding:5px;border:1px solid #96bce8;border-radius:5px;background:#fff;color:#174c70;font:inherit}
+.spectator-controls{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;max-width:calc(100% - 152px)}.canvas-wrap .spectator-controls .spectate-btn{position:static}.spectator-rate{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #96bce8;border-radius:8px;background:#fffffff0;color:#174c70;font-size:12px}.spectator-rate select{padding:5px;border:1px solid #96bce8;border-radius:5px;background:#fff;color:#174c70;font:inherit}
 .boat-profile h3{display:flex;align-items:center;gap:10px;line-height:1.5}.boat-profile-icon{width:28px;height:34px;flex:none}
 .boat-profiles-navigation{max-width:680px;margin:0 auto 12px}#windPeriod{direction:rtl}.results-table .boat-cell{text-align:center}.boat-cell svg{display:block;margin:auto}
 .map-ranking .boat-name{font-size:clamp(7px,2vw,10px);max-width:100%;overflow:hidden;text-overflow:ellipsis}.boat-cell .boat-name{display:block;margin-top:4px;font-size:12px}
@@ -102,7 +102,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <div class="grid" id="raceView">
 <aside class="map-ranking" aria-label="現在の順位"><ol id="raceRanking" role="list"></ol></aside>
 <div id="lapStatus" class="map-ranking" hidden></div>
-<section class="race-card"><div class="canvas-wrap"><canvas id="course"></canvas><div class="start-countdown" id="startCountdown" role="status" aria-live="polite" hidden><span id="startCountdownValue"></span></div><div class="replay-controls" role="group" aria-label="リプレイ操作">
+<section class="race-card"><div class="canvas-wrap"><canvas id="course"></canvas><button class="btn restart-race" id="restartRace">リスタート</button><div class="start-countdown" id="startCountdown" role="status" aria-live="polite" hidden><span id="startCountdownValue"></span></div><div class="replay-controls" role="group" aria-label="リプレイ操作">
 <button class="replay-button" id="replayBack" hidden>10秒戻す</button>
 <button class="replay-button" id="replayPause" hidden>一時停止</button>
 <button class="replay-button" id="replayForward" hidden>10秒進む</button>
@@ -113,7 +113,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <label class="spectator-rate" id="spectateRateControl" hidden>レース速度<select id="spectateRate" aria-label="自動レース速度"><option value="1">1倍</option><option value="2">2倍</option><option value="4">4倍</option></select></label>
 </div></section>
 <div class="race-actions">
-<div class="race-action-row"><button class="tackbtn" id="tack">レース開始</button><button class="tackbtn pump-btn" id="pump" hidden disabled>パンピング</button></div>
+<div class="race-action-row" id="normalRaceControls"><button class="tackbtn" id="tack">レース開始</button><button class="tackbtn pump-btn" id="pump" hidden disabled>パンピング</button></div>
+<div class="race-action-row" id="prestartControls" hidden><button class="tackbtn" data-prestart="upwind">上り</button><button class="tackbtn" data-prestart="back">バック</button><button class="tackbtn" id="prestartTack">タック</button></div>
 <button class="tackbtn" id="rematch" hidden style="margin-top:10px">もう一度レース</button>
 </div>
 <button class="btn results-link" id="showResults">リザルト</button>
@@ -140,6 +141,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </div>
 <section id="windRacePanel" role="tabpanel" aria-labelledby="windRaceTab" tabindex="0">
 <div class="wind-setting"><label for="racePlaybackRate">レースの再生速度（CPU対戦・自動レース）</label><input id="racePlaybackRate" type="range" min="1" max="4" step="0.5" value="1" style="--range-fill:0%"><output id="racePlaybackRateValue" for="racePlaybackRate">1倍</output></div>
+<div class="wind-setting"><label for="countdownSeconds">カウントダウン時間</label><input id="countdownSeconds" type="range" min="5" max="30" step="5" value="10" style="--range-fill:20%"><output id="countdownSecondsValue" for="countdownSeconds">10秒</output></div>
 <fieldset class="race-format-options" id="raceFormatOptions" aria-label="レース形式">
 <label><input type="radio" name="raceFormat" value="A" checked><strong>レースA</strong><small>上マークを1回まわってフィニッシュ</small></label>
 <label><input type="radio" name="raceFormat" value="B"><strong>レースB</strong><small>上マーク、下マーク、上マークの順に回ってフィニッシュ</small></label>
@@ -171,7 +173,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <script>
 (()=>{
 const {createRace,onlineCourse,startLineY,startLineLeft,startLineRight,gridSize,gridMeters,
-  hullOutline,boatDotRadius,hullStrokeWidth,markRadius,markStrokeWidth,countdownSeconds,
+  hullOutline,boatDotRadius,hullStrokeWidth,markRadius,markStrokeWidth,defaultCountdownSeconds,validateCountdownSeconds,prestartZoom,prestartBoatScale,
   defaultWindSettings,windPresets,validateWindSettings,vectorWindParameters,defaultVectorWind,validateVectorWind,
   boatParameters,defaultBoatSettings,validateBoatSettings,validateRaceFormat,cpuProfiles,automaticYellowProfile,limit}=CourseRace;
 const canvas=document.getElementById('course'),ctx=canvas.getContext('2d');
@@ -192,6 +194,12 @@ let pendingBoatSettings=loadBoatSettings(),boatSettingsDirty=false;
 const raceFormatStorageKey='course-race-format';
 let pendingRaceFormat='A',raceFormatDirty=false;
 try{pendingRaceFormat=validateRaceFormat(localStorage.getItem(raceFormatStorageKey)??undefined);}catch{}
+const countdownStorageKey='course-race-countdown-seconds';
+let pendingCountdownSeconds=defaultCountdownSeconds,countdownDirty=false;
+try{
+  const savedCountdown=localStorage.getItem(countdownStorageKey);
+  if(savedCountdown!==null)pendingCountdownSeconds=validateCountdownSeconds(Number(savedCountdown));
+}catch{}
 function displayedRaceFormat(){
   if(!online)return race.format;
   return online.phase==='staging'?online.raceFormat:online.activeRaceFormat;
@@ -254,12 +262,27 @@ applyReplayFrame(raceFrames[0]);updateRaceButton();draw();clearInterval(replayTi
 }
 
 const view={zoom:1,x:0,y:0,finishReveal:0,updatedAt:null};
-function resetView(){Object.assign(view,{zoom:1,x:0,y:0,finishReveal:0,updatedAt:null});}
+function resetView(){Object.assign(view,{zoom:1,x:0,y:0,finishReveal:0,updatedAt:null,prestart:false});}
 function cameraEase(progress){
 const p=limit(progress,0,1);
 return p*p*(3-2*p);
 }
 function frameCourse(width,height,now){
+const prestart=countingDown||online?.phase==='countdown'&&online.hasFrame&&race.windTime<0;
+if(!replaying&&prestart){
+  const padding=24,topPadding=72;
+  const left=Math.min((startLineLeft*width-markRadius),...boats.map(boat=>boat.x*width));
+  const right=Math.max((startLineRight*width+markRadius),...boats.map(boat=>boat.x*width));
+  const top=startLineY*height-markRadius;
+  const bottom=Math.max(startLineY*height+22,...boats.map(boat=>boat.y*height));
+  const zoom=Math.min(prestartZoom,Math.max(1,width-2*padding)/(right-left),Math.max(1,height-topPadding-padding)/(bottom-top));
+  Object.assign(view,{prestart:true,zoom,x:(width-(left+right)*zoom)/2,y:(height+topPadding-padding-(top+bottom)*zoom)/2});
+  return;
+}
+if(view.prestart){
+  resetView();
+  return;
+}
 if(replaying||(!running&&!finished)){
 resetView();
 return;
@@ -402,7 +425,10 @@ const pose=visualBoat(boat),bx=pose.x*width,by=pose.y*height;
 const pumping=boat.pumpRemaining>0&&!raceEnded(boat);
 const maneuverUntil=Math.max(boat.autoTackUntil??0,boat.autoJibeUntil??0);
 ctx.save();
-ctx.translate(bx,by);ctx.rotate(pose.angle);
+ctx.translate(bx,by);
+const scale=view.prestart?prestartBoatScale:1;
+ctx.scale(scale,scale);
+ctx.save();ctx.rotate(pose.angle);
 ctx.lineJoin='round';ctx.shadowBlur=0;ctx.setLineDash([]);
 ctx.beginPath();
 hullOutline.forEach(([x,y],index)=>{if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
@@ -416,11 +442,12 @@ ctx.restore();
 if(online){
   ctx.fillStyle='#173b60';ctx.font='600 9px Manrope';ctx.textAlign='center';
   ctx.strokeStyle='#ffffff';ctx.lineWidth=3;
-  ctx.strokeText(boatLabel(boat),bx,by+19);ctx.fillText(boatLabel(boat),bx,by+19);
+  ctx.strokeText(boatLabel(boat),0,19);ctx.fillText(boatLabel(boat),0,19);
 }
 if(boat.human){
-  ctx.strokeStyle=boat.color+'66';ctx.beginPath();ctx.arc(bx,by,18,0,7);ctx.stroke();
+  ctx.strokeStyle=boat.color+'66';ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.stroke();
 }
+ctx.restore();
 }
 function drawHullGlow(remaining,color,shadowColor){
 const pulse=(1+Math.cos(remaining*Math.PI*4))/2;
@@ -475,7 +502,7 @@ if(gap.textContent!==label)gap.textContent=label;
 }
 function frame(now){
 if(countingDown){
-race.advanceCountdown(countdownSeconds+(now-startAt)/1000);syncLocalRace();
+race.advanceCountdown(race.countdownSeconds+(now-startAt)/1000);syncLocalRace();
 if(now<startAt){updateRaceButton();draw();return;}
 countingDown=false;running=true;last=startAt;recordRaceFrame();toast('レース開始！ 風の振れに注目');
 }
@@ -512,29 +539,43 @@ function prepareLocalRace(){
   localSimulationTime=0;localStep=0;
   raceFrames=[];finishPlace=null;finished=false;countingDown=false;resetView();
   if(canvas.clientWidth&&canvas.clientHeight)Object.assign(soloCourse,{width:canvas.clientWidth,height:canvas.clientHeight});
-  race.prepare(localAspect(),{windSettings:pendingWindSettings,boatSettings:pendingBoatSettings,format:pendingRaceFormat,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
+  race.prepare(localAspect(),{windSettings:pendingWindSettings,boatSettings:pendingBoatSettings,format:pendingRaceFormat,countdownSeconds:pendingCountdownSeconds,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
 }
 function startRace(watch=false){
 if(running||countingDown)return;
 stopReplay();spectating=watch;ownBoat().human=!spectating;
 if(finished)race.randomizeStartPositions();
-prepareLocalRace();startAt=performance.now()+countdownSeconds*1000;last=startAt;running=false;countingDown=true;updateRaceButton();clearInterval(interval);interval=setInterval(()=>frame(performance.now()),50);draw();
+prepareLocalRace();startAt=performance.now()+race.countdownSeconds*1000;last=startAt;running=false;countingDown=true;updateRaceButton();clearInterval(interval);interval=setInterval(()=>frame(performance.now()),50);draw();
 }
-function toggleSpectate(){
+function restartRace(){
+if(online){if(!$('restartRace').disabled)roomClient.restart(online.raceId);return;}
 if(playMode!=='solo')return;
-if(!spectating){startRace(true);return;}
 clearInterval(interval);clearInterval(replayTimer);clearTimeout(showToastTimer);
 running=false;countingDown=false;replaying=false;replayPaused=false;replayTrails=[];spectating=false;ownBoat().human=true;
 $('toast').classList.remove('show');
 race.randomizeStartPositions();prepareLocalRace();updateRaceButton();draw();
 }
+function toggleSpectate(){
+if(playMode!=='solo')return;
+if(!spectating){startRace(true);return;}
+restartRace();
+}
 function updateRaceButton(){$('replay').hidden=!(finished||replaying)||raceFrames.length<2;$('replay').textContent=replaying?'再生終了':'リプレイ ×4';
+$('restartRace').hidden=!(running||countingDown||['countdown','racing'].includes(online?.phase));
+$('restartRace').disabled=Boolean(online&&(!online.connected||!online.players.some(player=>player.slot===online.slot&&player.host)));
 const seconds=countdownRemaining();
+updateCountdownVoice(seconds);
 $('startCountdown').hidden=!seconds;$('startCountdownValue').textContent=seconds||'';
 for(const id of ['replayBack','replayPause','replayForward'])$(id).hidden=!replaying;
 $('replayPause').textContent=replayPaused?'再開':'一時停止';
 const boat=ownBoat();
-$('pump').hidden=replaying||spectating||(online?!['countdown','racing'].includes(online.phase):!running&&!countingDown);
+const prestarting=!replaying&&!spectating&&(online?online.phase==='countdown':countingDown);
+$('prestartControls').hidden=!prestarting;
+$('normalRaceControls').hidden=Boolean(online?online.phase==='countdown':countingDown);
+$('prestartTack').disabled=boat.turning||Boolean(online&&(!online.connected||!online.hasFrame));
+$('prestartTack').textContent=boat.turning?'タック中…':'タック';
+document.querySelectorAll('[data-prestart]').forEach(button=>{button.disabled=boat.turning||Boolean(online&&(!online.connected||!online.hasFrame));button.setAttribute('aria-pressed',String(boat.prestartMode===button.dataset.prestart));});
+$('pump').hidden=replaying||spectating||(online?online.phase!=='racing':!running);
 const pumping=boat.pumpRemaining>0&&!raceEnded(boat);
 $('pump').disabled=replaying||spectating||countingDown||raceEnded(boat)||pumping||!(boat.pumpsLeft>0)||(online?(!online.connected||online.phase!=='racing'||!online.hasFrame):!running);
 $('pump').dataset.active=String(pumping);
@@ -544,6 +585,7 @@ $('spectateRateControl').hidden=Boolean(online)||!spectating||replaying;
 $('spectateRate').disabled=finished;
 $('rematch').hidden=!isRematchHost();
 $('rematch').disabled=!canRematch();
+if(prestarting){$('tack').disabled=boat.turning||Boolean(online&&(!online.connected||!online.hasFrame));$('tack').textContent=boat.turning?'タック中…':'タック';return;}
 if(online){
   if(online.phase==='staging'){
     $('tack').disabled=!online.connected||!online.players.some(player=>player.slot===online.slot&&player.host)||online.players.length<2||online.players.some(player=>!player.connected);
@@ -553,7 +595,7 @@ if(online){
   $('tack').disabled=!online.connected||online.phase!=='racing'||!online.hasFrame||race.maneuverBlocked(boat);
   $('tack').textContent=replaying?'リプレイ再生中':online.phase==='lobby'?'ルームで待機中':
     online.phase==='countdown'?'スタートまで '+seconds+' 秒':online.phase==='results'?'レース終了':
-    raceEnded(boat)?'観戦中':boat.markRoute?'マーク回航中…':boat.markAssist?'上マークへ自動操舵中…':boat.finishAssist?'自動操舵中':
+    raceEnded(boat)?'観戦中':boat.markRoute?'マーク回航中…':boat.startAssist!=null?'スタートラインへ自動操舵中…':boat.markAssist?'上マークへ自動操舵中…':boat.finishAssist?'自動操舵中':
     boat.turning?(boat.leg==='downwind'?'ジャイブ中…':'タック中…'):
     boat.leg==='downwind'?'ジャイブ':'タック';
   return;
@@ -565,8 +607,38 @@ $('spectate').textContent=spectating?'自動レース終了':'自動レース';
 $('spectate').setAttribute('aria-pressed',String(spectating));
 if(countingDown){$('tack').disabled=true;$('tack').textContent='スタートまで '+seconds+' 秒';return;}
 if(spectating){$('tack').disabled=true;$('tack').textContent='自動レース中';return;}
-$('tack').disabled=running&&(spectating||raceEnded(boat)||boat.turning||assisted||boat.markAssist||boat.finishAssist);
-$('tack').textContent=(!running||spectating)?'レース開始':raceEnded(boat)?'観戦中':boat.turning?maneuver+'中…':assisted?'マーク回航中…':boat.markAssist?'上マークへ自動操舵中…':boat.finishAssist?'フィニッシュへ自動操舵中…':maneuver;
+$('tack').disabled=running&&(spectating||raceEnded(boat)||boat.turning||assisted||boat.markAssist||boat.finishAssist||boat.startAssist!=null);
+$('tack').textContent=(!running||spectating)?'レース開始':raceEnded(boat)?'観戦中':boat.turning?maneuver+'中…':assisted?'マーク回航中…':boat.startAssist!=null?'スタートラインへ自動操舵中…':boat.markAssist?'上マークへ自動操舵中…':boat.finishAssist?'フィニッシュへ自動操舵中…':maneuver;
+}
+const countdownWords=['','One','Two','Three','Four','Five'];
+const countdownVoicePreferences=['Ava','Samantha','Aria','Jenny','Google US English','Zira','Karen','Moira','Serena'];
+function preferredCountdownVoice(voices){
+  const english=voices.filter(voice=>/^en(?:[-_]|$)/i.test(voice.lang));
+  for(const name of countdownVoicePreferences){
+    const voice=english.find(voice=>(' '+voice.name+' ').includes(' '+name+' '));
+    if(voice)return voice;
+  }
+  return null;
+}
+let lastSpokenCountdown=0;
+function updateCountdownVoice(seconds){
+  const speech=globalThis.speechSynthesis;
+  if(!speech||!globalThis.SpeechSynthesisUtterance)return;
+  if(!seconds){
+    if(lastSpokenCountdown)speech.cancel();
+    lastSpokenCountdown=0;
+    return;
+  }
+  if(!countdownWords[seconds]||lastSpokenCountdown&&seconds>=lastSpokenCountdown)return;
+  if(lastSpokenCountdown)speech.cancel();
+  lastSpokenCountdown=seconds;
+  const message=new SpeechSynthesisUtterance(countdownWords[seconds]);
+  const voice=preferredCountdownVoice(speech.getVoices());
+  if(voice)message.voice=voice;
+  message.lang=voice?.lang??'en-US';
+  message.rate=.9;
+  message.volume=.85;
+  speech.speak(message);
 }
 function countdownRemaining(){
 const until=online?.phase==='countdown'?online.countdownUntil:countingDown?startAt:null;
@@ -647,11 +719,21 @@ function updatePlaybackRateControl(){
   $('racePlaybackRate').style.setProperty('--range-fill',100*(spectateRate-1)/3+'%');
   $('racePlaybackRateValue').textContent=spectateRate+'倍';
 }
+function updateCountdownControl(){
+  const input=$('countdownSeconds');
+  const seconds=input.valueAsNumber;
+  input.style.setProperty('--range-fill',100*(seconds-Number(input.min))/(Number(input.max)-Number(input.min))+'%');
+  input.setAttribute('aria-valuetext',seconds+'秒');
+  $('countdownSecondsValue').textContent=seconds+'秒';
+}
 function renderWindSettings(){
   updatePlaybackRateControl();
   $('racePlaybackRate').disabled=Boolean(online);
   $('racePlaybackRateValue').textContent=spectateRate+'倍';
   const editable=canEditWindSettings();
+  $('countdownSeconds').disabled=!editable;
+  if(!countdownDirty||!editable)$('countdownSeconds').value=online?.countdownSeconds??pendingCountdownSeconds;
+  updateCountdownControl();
   for(const input of $('raceFormatOptions').querySelectorAll('input')){
     input.disabled=!editable;
     if(!raceFormatDirty||!editable)input.checked=input.value===(online?.raceFormat??pendingRaceFormat);
@@ -662,7 +744,7 @@ function renderWindSettings(){
   if(!windSettingsDirty||!editable)setWindControls(online?.windSettings??pendingWindSettings);
   if(!boatSettingsDirty||!editable)setBoatControls(online?.boatSettings??pendingBoatSettings);
   $('windSettingsNotice').textContent=online&&!editable?
-    (online.connected?'対戦ではホストがレース形式、風の性質、艇の設定を変更できます。':'再接続後に設定を確認できます。'):'「コースマップに戻る」で設定を確定し、次のレースから反映します。';
+    (online.connected?'対戦設定はホストが変更できます。':'再接続後に設定を確認できます。'):'「コースマップに戻る」で設定を確定し、次のレースから反映します。';
 }
 function loadSoloSeries(){
   try{
@@ -722,7 +804,7 @@ function renderResults(){
   }));
 }
 function raceAction(){
-if(countingDown||resultsOpen||windSettingsOpen||boatProfilesOpen||playMode==='home'||(playMode==='online'&&!online))return;
+if(resultsOpen||windSettingsOpen||boatProfilesOpen||playMode==='home'||(playMode==='online'&&!online))return;
 if(online){
   if(online.phase==='staging'){
     if(!$('tack').disabled)roomClient.begin(online.raceId);
@@ -731,7 +813,7 @@ if(online){
   if(!$('tack').disabled) roomClient.maneuver(online.raceId);
   return;
 }
-if(!running){startRace();return;}
+if(!running&&!countingDown){startRace();return;}
 const boat=ownBoat();
 if($('tack').disabled||!race.maneuver(boat))return;
 const maneuver=boat.leg==='downwind'?'ジャイブ':'タック';
@@ -739,6 +821,13 @@ toast(maneuver+'！ '+(boat.side===1?'スターボード':'ポート')+'へ');
 updateRaceButton();
 draw();
 }
+$('restartRace').addEventListener('click',restartRace);
+$('prestartTack').addEventListener('click',()=>{if(!$('prestartTack').disabled)raceAction();});
+document.querySelectorAll('[data-prestart]').forEach(button=>button.addEventListener('click',()=>{
+if(button.disabled||resultsOpen||windSettingsOpen||boatProfilesOpen)return;
+if(online){roomClient.prestart(online.raceId,button.dataset.prestart);return;}
+if(countingDown&&race.prestart(ownBoat(),button.dataset.prestart)){updateRaceButton();draw();}
+}));
 $('pump').addEventListener('click',()=>{
 if($('pump').disabled||resultsOpen||windSettingsOpen||boatProfilesOpen||playMode==='home')return;
 if(online){roomClient.pump(online.raceId);return;}
@@ -777,7 +866,7 @@ $('resetResults').addEventListener('click',()=>{
   else{soloSeries=RaceScoring.createSeries();saveSoloSeries();renderResults();}
 });
 $('showWindSettings').addEventListener('click',()=>{
-  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;selectWindSettingsTab('Race');showMode(playMode);$('windSettingsTitle').focus();
+  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;selectWindSettingsTab('Race');showMode(playMode);$('windSettingsTitle').focus();
 });
 const profileDescriptions=[
   '小さなヘダーにも敏感に反応し、風向変化を捉えてこまめにタックします。',
@@ -929,30 +1018,34 @@ for(const button of document.querySelectorAll('[data-wind-preset]'))button.addEv
   if(!canEditWindSettings())return;
   windSettingsDirty=true;setWindControls({vector:vectorPreset(button.dataset.windPreset)});
 });
+$('countdownSeconds').addEventListener('input',()=>{countdownDirty=true;updateCountdownControl();});
 $('raceFormatOptions').addEventListener('change',()=>{raceFormatDirty=true;});
 $('windSettingsBack').addEventListener('click',()=>{
   try{localStorage.setItem(displayStorageKey,JSON.stringify(displaySettings));}catch{}
-  const save=canEditWindSettings()&&(windSettingsDirty||boatSettingsDirty||raceFormatDirty);
+  const save=canEditWindSettings()&&(windSettingsDirty||boatSettingsDirty||raceFormatDirty||countdownDirty);
   if(save){
-    let wind=online?.windSettings??pendingWindSettings,boat,raceFormat;
+    let wind=online?.windSettings??pendingWindSettings,boat,raceFormat,countdown;
     try{
       if(windSettingsDirty)wind=readWindControls();
       if(boatSettingsDirty)boat=readBoatControls();
+      if(countdownDirty)countdown=validateCountdownSeconds(Number($('countdownSeconds').value));
       if(raceFormatDirty)raceFormat=validateRaceFormat($('raceFormatOptions').querySelector('input:checked').value);
     }catch{$('windSettingsNotice').textContent='設定が範囲外です。';return;}
     if(windSettingsDirty)pendingWindSettings=wind;
     if(boatSettingsDirty)pendingBoatSettings=boat;
     if(raceFormatDirty)pendingRaceFormat=raceFormat;
+    if(countdownDirty)pendingCountdownSeconds=countdown;
     windStorageError=false;
     try{
       if(windSettingsDirty)localStorage.setItem(windStorageKey,JSON.stringify(wind));
       if(boatSettingsDirty)localStorage.setItem(boatStorageKey,JSON.stringify(boat));
       if(raceFormatDirty)localStorage.setItem(raceFormatStorageKey,raceFormat);
+      if(countdownDirty)localStorage.setItem(countdownStorageKey,countdown);
     }catch{windStorageError=true;}
-    if(online)roomClient.setWindSettings(wind,boat,raceFormat);
+    if(online)roomClient.setWindSettings(wind,boat,raceFormat,countdown);
     toast(windStorageError?'ブラウザーに保存できません。このタブでは次のレースから反映します。':'設定を保存しました。次のレースから反映します。');
   }
-  windSettingsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;showMode(playMode);$('showWindSettings').focus();
+  windSettingsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;showMode(playMode);$('showWindSettings').focus();
 });
 
 function showMode(mode,focus=false){
@@ -995,6 +1088,7 @@ const roomClient=setupOnline({
   getWindSettings:()=>pendingWindSettings,
   getBoatSettings:()=>pendingBoatSettings,
   getRaceFormat:()=>pendingRaceFormat,
+  getCountdownSeconds:()=>pendingCountdownSeconds,
   onWindSettingsError(message){$('windSettingsNotice').textContent=message;toast(message);},
   onRoom(room,initial){
     const newRace=initial||room.raceId!==online.raceId;

@@ -1,6 +1,6 @@
 'use strict';
 
-function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, getRaceFormat, onWindSettingsError}) {
+function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, getRaceFormat, getCountdownSeconds, onWindSettingsError}) {
   const form = document.getElementById('roomForm');
   const name = document.getElementById('playerName');
   const create = document.getElementById('roomCreate');
@@ -184,7 +184,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       return;
     }
     connect({type, name: name.value.trim(), code: invitedCode ?? '',
-      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.(), raceFormat: getRaceFormat?.()} : {})});
+      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.(), raceFormat: getRaceFormat?.(), countdownSeconds: getCountdownSeconds?.()} : {})});
   });
   start.addEventListener('click', () => send({type: 'start'}));
   function leave() {
@@ -235,9 +235,10 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       connect({type: 'resume', ...stored});
     }
   } catch {}
-  return {pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
+  return {prestart: (raceId, mode) => send({type: 'prestart', raceId, mode}),pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
     begin: raceId => send({type: 'begin', raceId}),
-    setWindSettings: (settings, boatSettings, raceFormat) => send({type: 'windSettings', settings, boatSettings, raceFormat}),
+    restart: raceId => send({type: 'restart', raceId}),
+    setWindSettings: (settings, boatSettings, raceFormat, countdownSeconds) => send({type: 'windSettings', settings, boatSettings, raceFormat, countdownSeconds}),
     resetResults: () => send({type: 'resetResults'}),
     rematch: raceId => send({type: 'rematch', raceId}), leave};
 }

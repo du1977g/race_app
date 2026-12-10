@@ -17,7 +17,7 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
   const buttons = {};
   const context = vm.createContext({
     $: id => buttons[id] ??= {dataset:{},setAttribute(name,value){this[name]=value;}}, ownBoat: () => ({}),
-    defaultBoatSettings,
+    defaultBoatSettings, document:{querySelectorAll:()=>[]},
     raceFrames: [], finished: true, replaying: false, replayPaused: false,
     race: {maneuverBlocked: () => false}, raceEnded: () => false,
     online: null, running: false, countingDown: false, spectating: false, t: 0, markApproach: {},
@@ -39,6 +39,10 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
     render(phase);
     assert.equal(buttons.rematch.hidden, true);
     assert.equal(buttons.rematch.disabled, true);
+    assert.equal(buttons.normalRaceControls.hidden,phase==='countdown');
+    assert.equal(buttons.prestartControls.hidden,phase!=='countdown');
+    assert.equal(buttons.restartRace.hidden,!['countdown','racing'].includes(phase));
+    if(phase==='countdown')assert.equal(buttons.pump.hidden,true);
   }
   render('results', 0, false);
   assert.equal(buttons.rematch.disabled, true);
@@ -139,7 +143,9 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.deepEqual(room.frames[0].boats.map(boat => [boat.x, boat.y]), stagedPositions);
   const countdownStart = now;
   assert.deepEqual(room.race.windSettings, practice);
-  send(host, {type: 'windSettings', settings: difficult});
+  send(host, {type: 'windSettings', settings: difficult, countdownSeconds:15});
+  assert.equal(room.countdownSeconds,15);
+  assert.equal(room.race.countdownSeconds,10);
   assert.deepEqual(room.windSettings, difficult);
   assert.deepEqual(room.race.windSettings, practice);
   assert.ok(room.frames[0].boats.every(boat => boat.side === 1));
@@ -149,15 +155,21 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
     tick();
     assert.equal(room.phase, 'countdown');
     assert.equal(room.race.time, 0);
-    assert.deepEqual(room.frames[0].boats.map(boat => [boat.x, boat.y]), startPositions);
-    assert.ok(room.frames[0].boats.every(boat => boat.side === 1));
+    for(const {slot} of [host.player,guest.player]){
+      assert.ok(room.frames[0].boats[slot].y>startPositions[slot][1]);
+      assert.equal(room.frames[0].boats[slot].side,1);
+    }
     for (const socket of [host, guest]) {
       const latest = socket.messages.findLast(message => message.type === 'frames');
       assert.equal(latest.frames[0].time, 0);
       assert.equal(latest.frames[0].wind, room.race.wind);
     }
   }
-  now = countdownStart + 3000;tick();
+  send(host,{type:'prestart',raceId:firstRaceId,mode:'back'});
+  assert.equal(room.race.boats[host.player.slot].prestartRemaining,1);
+  assert.equal(room.race.boats[host.player.slot].prestartMode,'back');
+  now = countdownStart + 10000;tick();
+  assert.equal(room.race.boats[host.player.slot].prestartRemaining,0);
   assert.equal(room.phase, 'racing');
   assert.equal(room.race.time, 0);
   now+=50;tick();
@@ -203,7 +215,7 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.equal(room.raceId, firstRaceId);
   guest.player.socket = guest;
   const boatSettings = {...defaultBoatSettings, pumpCount: 8, upwindPumpSpeedIncrease: 50, downwindPumpSpeedIncrease: 15, tackSeconds: 1.5};
-  send(host, {type: 'windSettings', settings: standard, boatSettings});
+  send(host, {type: 'windSettings', settings: standard, boatSettings, countdownSeconds:25});
   assert.deepEqual(room.race.boatSettings, defaultBoatSettings);
   assert.deepEqual(guest.messages.at(-1).boatSettings, boatSettings);
   send(host, {type: 'rematch', raceId: firstRaceId});
@@ -217,6 +229,8 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
     assert.equal(state.phase, 'countdown');
     assert.equal(state.raceId, room.raceId);
     assert.equal(state.activeRaceFormat, 'B');
+    assert.equal(state.countdownSeconds,25);
+    assert.equal(state.countdownMs,25000);
     assert.equal(socket.messages.at(-1).type, 'frames');
     assert.equal(socket.messages.at(-1).frames[0].time, 0);
     assert.ok(socket.messages.at(-1).frames[0].boats.every(boat => boat.side === 1));
@@ -225,7 +239,7 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   }
   send(host, {type: 'rematch', raceId: firstRaceId});
   assert.equal(room.raceId, firstRaceId + 1);
-  now += 3000;
+  now += 25000;
   tick();
   assert.equal(room.phase, 'racing');
   send(host, {type: 'resetResults'});
@@ -267,4 +281,19 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   lateGuest.close = () => {};
   send(resumed, {type: 'resume', code: room.code, token: lateGuest.player.token});
   assert.ok(resumed.messages.some(m => m.type === 'joined'));
+  // Restart returns the whole room to staging and never records an interrupted race.
+  const beforeRestart=room.raceId,savedCount=room.series.races.length;
+  send(guest,{type:'restart',raceId:beforeRestart});
+  assert.equal(room.raceId,beforeRestart);
+  send(host,{type:'restart',raceId:beforeRestart});
+  assert.equal(room.phase,'staging');assert.equal(room.raceId,beforeRestart+1);
+  assert.equal(room.race.time,0);assert.equal(room.series.races.length,savedCount);
+  now+=100;tick();assert.equal(room.phase,'staging');
+  send(host,{type:'begin',raceId:room.raceId});assert.equal(room.phase,'countdown');
+  now+=25050;tick();assert.equal(room.phase,'racing');
+  guest.player.socket=null;
+  send(host,{type:'restart',raceId:room.raceId});
+  guest.player.socket=guest;
+  assert.equal(room.phase,'staging');assert.equal(room.race.time,0);
+  assert.equal(room.series.races.length,savedCount);
 });

@@ -23,7 +23,14 @@ const markRadius=6,markStrokeWidth=1.5;
 const upperMarkEdge=markRadius+markStrokeWidth/2;
 const upperMarkBlueHeight=20;
 const onlineCourse={width:640,height:480};
-const countdownSeconds=3;
+const defaultCountdownSeconds=10,prestartZoom=3;
+function validateCountdownSeconds(value=defaultCountdownSeconds){
+ if(!Number.isInteger(value)||value<5||value>30||value%5!==0)throw new RangeError('Invalid countdown duration');
+ return value;
+}
+const prestartBoatScale=2/prestartZoom;
+// At 0.404 diameters apart, two equal hull bounds overlap by about 50% of one circle.
+const prestartCollisionRadius=13*prestartBoatScale*.404;
 const defaultWindSettings=Object.freeze({amplitude:20,period:20,irregularity:50});
 const defaultWindSpeedRange=Object.freeze({minSpeed:6,maxSpeed:18});
 function validateWindSpeedRange(value={}){
@@ -216,7 +223,7 @@ if(options.cpuProfiles){
 }
 let observedWind=[];
 let t=0,wind=0,speed=12;
-let windClockOffset=0,countdownWindTime=null;
+let windClockOffset=0,countdownWindTime=null,countdownSeconds=defaultCountdownSeconds;
 let activeWindSettings=initialWindSettings,windSeed=0,windPhases={phi1:0,phi2:0};
 let vectorField=null,world={width:onlineCourse.width*gridMeters/gridSize,height:onlineCourse.height*gridMeters/gridSize};
 function windAt(x,y,time=countdownWindTime??t){return vectorField?vectorField.sample(x*world.width,y*world.height,time):{direction:normalizeDirection(wind),speed};}
@@ -434,6 +441,7 @@ return port;
 function steerBoat(boat,dt,width,height){
 const aspect=height/width;
 if(raceEnded(boat)||boat.markRoute)return;
+if(boat.startAssist!=null)return boat.heading;
 if(boat.leg==='downwind'&&onFinishApproach(boat.y)){
   return boat.heading=finishApproachHeading(boat,dt,aspect);
 }
@@ -599,6 +607,24 @@ boat.trail.push({x:boat.x,y:boat.y});
 function moveBoat(boat,heading,velocity,dt,width,height){
 if(velocity===0||dt===0)return;
 const aspect=height/width;
+if(boat.startAssist!=null){
+  const dx=boat.startAssist-boat.x;
+  const distance=velocity*dt;
+  const across=Math.min(distance,Math.abs(dx)/aspect);
+  if(across>0){
+    boat.heading=Math.sign(dx)*Math.PI/2;
+    boat.x=across===Math.abs(dx)/aspect?boat.startAssist:boat.x+Math.sign(dx)*across*aspect;
+    boat.trail.push({x:boat.x,y:boat.y});
+  }
+  if(distance>across){
+    boat.heading=0;
+    boat.y=startLineY-(distance-across);
+    boat.started=true;
+    boat.startAssist=null;
+    boat.trail.push({x:boat.x,y:boat.y});
+  }
+  return;
+}
 const previousX=boat.x,previousY=boat.y;
 const markX=(previousX-markApproach.left)*width,markY=(previousY-markApproach.y)*height;
 const distance=velocity*dt;
@@ -606,6 +632,20 @@ const {left:leftCourseEdge,right:rightCourseEdge}=courseBounds(aspect,markApproa
 const dx=limit(previousX+Math.sin(heading)*aspect*distance,leftCourseEdge,rightCourseEdge)-previousX;
 const dy=-Math.cos(heading)*distance;
 if(boat.leg==='upwind'){
+  if(boat.lap===1&&!boat.started&&previousY>=startLineY&&previousY+dy<startLineY){
+    const fraction=(startLineY-previousY)/dy;
+    const crossingX=previousX+dx*fraction;
+    if(crossingX<startLineLeft||crossingX>startLineRight){
+      boat.x=crossingX;
+      boat.y=startLineY;
+      const inset=Math.min((startLineRight-startLineLeft)/4,markRadius/width);
+      boat.startAssist=limit(crossingX,startLineLeft+inset,startLineRight-inset);
+      boat.trail.push({x:boat.x,y:boat.y});
+      moveBoat(boat,heading,velocity,dt*(1-fraction),width,height);
+      return;
+    }
+    boat.started=true;
+  }
   // A port boat follows red to its eastern endpoint, then resumes close-hauled.
   if(boat.markAssist==='red'){
     const target=markApproach.left+upperMarkEdge/width;
@@ -713,30 +753,132 @@ function resetBoats(){
 t=0;
 observedWind=[];
 boats.forEach(b=>{b.cpuState=null;delete b.localWind;delete b.observedWind;});
-boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.markAssist=false;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.tackCooldown=0;b.windTackFor=0;});
+boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.markRoute=null;b.markAssist=false;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.started=false;b.startAssist=null;b.tackCooldown=0;b.windTackFor=0;});
 }
 
 function prepare(aspect,raceOptions={}){
 const settings=validateWindSettings(raceOptions.windSettings??initialWindSettings);
 const nextBoatSettings=raceOptions.boatSettings===undefined?initialBoatSettings:validateBoatSettings(raceOptions.boatSettings);
 const nextFormat=validateRaceFormat(raceOptions.format??initialFormat);
+const nextCountdownSeconds=validateCountdownSeconds(raceOptions.countdownSeconds);
 const seed=raceOptions.seed??options.seed??Math.floor(windRandom()*4294967296);
 const sequence=windSequenceForSeed(seed);
 boatSettings=nextBoatSettings;
 format=nextFormat;
 resetBoats();
+countdownSeconds=nextCountdownSeconds;
 windClockOffset=0;countdownWindTime=-countdownSeconds;
 activeWindSettings=settings;windSeed=seed;windPhases=sequence.phases;
 vectorField=options.spatialSpeed===false?null:createVectorWindField(seed,settings.vector);
 world={width:(raceOptions.width??onlineCourse.width)*gridMeters/gridSize,height:(raceOptions.height??(raceOptions.width??onlineCourse.width)*aspect)*gridMeters/gridSize};
 windSpeedPhase=sequence.speedPhase;windSpeedRate=sequence.speedRate;
 randomizeCourse(aspect);updateWind();
+const pixelWidth=world.width*gridSize/gridMeters;
+const ordered=[...boats].sort((a,b)=>a.x-b.x);
+ordered.forEach((boat,index)=>{boat.x=startLineCenter+(index-2)*Math.max(.02,26/pixelWidth);boat.y=startLineY+.025;boat.prestartTargetX=startLineLeft+(startLineRight-startLineLeft)*(index+.5)/ordered.length;boat.prestartMode=null;boat.prestartRemaining=0;boat.trail=[{x:boat.x,y:boat.y}];});
+}
+function prestartMove(boat,dx,dy){
+const width=world.width*gridSize/gridMeters,height=world.height*gridSize/gridMeters;
+const nextX=boat.x+dx;
+const nextY=Math.max(boat.y+dy,startLineY+.002);
+const vx=(nextX-boat.x)*width,vy=(nextY-boat.y)*height;
+const length=vx*vx+vy*vy;
+let fraction=1;
+for(const other of boats){
+ if(other===boat)continue;
+ const x=(boat.x-other.x)*width,y=(boat.y-other.y)*height;
+ const dot=x*vx+y*vy,clearance=x*x+y*y-(2*prestartCollisionRadius)**2;
+ if(dot>=0||length===0)continue;
+ const discriminant=dot*dot-length*clearance;
+ if(discriminant>0)fraction=Math.min(fraction,Math.max(0,(-dot-Math.sqrt(discriminant))/length));
+}
+boat.x+=vx/width*fraction;boat.y+=vy/height*fraction;
+}
+function prestartBlanketed(boat,direction){
+const width=world.width*gridSize/gridMeters,height=world.height*gridSize/gridMeters;
+return boats.some(other=>{
+ if(other===boat)return false;
+ const x=(boat.x-other.x)*width,y=(boat.y-other.y)*height;
+ const downwind=-x*Math.sin(direction)+y*Math.cos(direction);
+ const across=Math.abs(x*Math.cos(direction)+y*Math.sin(direction));
+ return downwind>0&&downwind<hullLength*4&&across<13+downwind*.25;
+});
+}
+function planCpuStart(boat,velocity,aspect,blanketed,remaining){
+ const heading=sailingHeading(boat)-boat.side*(blanketed?20:0)*Math.PI/180;
+ const distance=boat.y-startLineY-.002;
+ const upwindSpeed=Math.cos(heading)*velocity;
+ const timeToLine=distance/Math.max(.001,upwindSpeed);
+ const forwardTime=limit(timeToLine,.25,1);
+ const error=boat.prestartTargetX-boat.x;
+ const forwardX=Math.sin(heading)*velocity*aspect;
+ const backX=boat.side*velocity*.45*aspect;
+ const predictedError=error-forwardX*Math.min(timeToLine,remaining);
+ if(distance>.018&&remaining>boatSettings.tackSeconds+2){
+   const otherHeading=sailingHeading(boat,-boat.side);
+   const otherTime=distance/Math.max(.001,Math.cos(otherHeading)*velocity);
+   const otherError=error-Math.sin(otherHeading)*velocity*aspect*Math.min(otherTime,remaining);
+   if(Math.abs(otherError)+.025<Math.abs(predictedError)&&otherTime+boatSettings.tackSeconds<remaining){
+     beginTurn(boat);
+     return;
+   }
+ }
+ if(distance<=.035&&remaining>timeToLine+.5&&predictedError*backX>0&&Math.abs(predictedError)>.01){
+   boat.prestartMode='back';
+   boat.prestartRemaining=Math.min(1,predictedError/backX);
+ }else if(distance>.008||Math.abs(error-forwardX*forwardTime)<Math.abs(error)){
+   boat.prestartMode='upwind';
+   boat.prestartRemaining=forwardTime;
+ }
 }
 function advanceCountdown(elapsed){
-windClockOffset=limit(elapsed,0,countdownSeconds);
-countdownWindTime=windClockOffset-countdownSeconds;
-updateWind();
-for(const boat of boats){updateLocalWind(boat);boat.heading=sailingHeading(boat);boat.displayHeading=null;}
+for(const boat of boats){updateLocalWind(boat);if(!boat.turning)boat.heading=sailingHeading(boat);}
+const target=limit(elapsed,windClockOffset,countdownSeconds);
+while(windClockOffset<target){
+ const dt=Math.min(.05,target-windClockOffset);
+ windClockOffset+=dt;countdownWindTime=windClockOffset-countdownSeconds;
+ updateWind();
+ const meanWind=wind,meanSpeed=speed;
+ // Sample the fleet before moving so the wind shadow does not depend on update order.
+ const blanketed=boats.map(boat=>prestartBlanketed(boat,(windAt(boat.x,boat.y).direction)*Math.PI/180));
+ // Wind drift is a simultaneous translation. Moving touching boats one by one
+ // falsely treats the neighbours' old positions as stationary obstacles.
+ const direction=meanWind*Math.PI/180;
+ const drift=.0334*(meanSpeed/(vectorField?6:12))*.12*dt;
+ const aspect=world.height/world.width;
+ const dx=-Math.sin(direction)*drift*aspect;
+ const dy=Math.max(Math.cos(direction)*drift,startLineY+.002-Math.min(...boats.map(boat=>boat.y)));
+ for(const boat of boats){boat.x+=dx;boat.y+=dy;}
+ for(const [index,boat] of boats.entries()){
+  updateLocalWind(boat);
+  wind=boat.localWind?signedDirection(boat.localWind.direction):meanWind;
+  speed=boat.localWind?.speed??meanSpeed;
+  const velocity=.0334*(speed/(vectorField?6:12));
+  if(raceEnded(boat))continue;
+  if(!boat.human&&!boat.turning&&!boat.prestartRemaining)
+    planCpuStart(boat,velocity,aspect,blanketed[index],countdownSeconds-windClockOffset+dt);
+  const active=Math.min(dt,boat.prestartRemaining??0);
+  if(boat.turning){advanceTurn(boat,dt);}
+  else {
+   boat.heading=sailingHeading(boat);
+   if(boat.prestartMode==='upwind'&&active>0){
+    boat.heading-=boat.side*(blanketed[index]?20:0)*Math.PI/180;
+    prestartMove(boat,Math.sin(boat.heading)*velocity*active*world.height/world.width-dx*active/dt,-Math.cos(boat.heading)*velocity*active-dy*active/dt);
+   }else if(boat.prestartMode==='back'&&active>0){
+    prestartMove(boat,boat.side*velocity*.45*active*aspect-dx*active/dt,-dy*active/dt);
+   }
+  }
+  boat.prestartRemaining=Math.max(0,(boat.prestartRemaining??0)-dt);
+  if(boat.prestartRemaining<1e-9){boat.prestartRemaining=0;boat.prestartMode=null;}
+  boat.displayHeading=null;
+ }
+ wind=meanWind;speed=meanSpeed;
+ if(windClockOffset===countdownSeconds)for(const boat of boats){boat.startTack=boat.side;boat.trail=[{x:boat.x,y:boat.y}];boat.prestartRemaining=0;boat.prestartMode=null;}
+}
+}
+function prestart(boat,mode){
+if(countdownWindTime===null||windClockOffset>=countdownSeconds||!boats.includes(boat)||boat.turning||!['upwind','back'].includes(mode))return false;
+boat.prestartMode=mode;boat.prestartRemaining=1;return true;
 }
 function step(time,dt,width,height){
 const deadline=Math.min(...boats.map(boat=>boat.finishAt??Infinity))+finishWindowSeconds;
@@ -758,9 +900,10 @@ if(time>=deadline){
 for(const boat of boats){boat.pumpRemaining=Math.max(0,(boat.pumpRemaining??0)-dt);if(boat.pumpRemaining<1e-9||raceEnded(boat))boat.pumpRemaining=0;}
 }
 function maneuverBlocked(boat){
-return raceEnded(boat)||boat.turning||Boolean(boat.markRoute)||boat.markAssist||boat.finishAssist;
+return raceEnded(boat)||boat.turning||Boolean(boat.markRoute)||boat.markAssist||boat.finishAssist||boat.startAssist!=null;
 }
-return {boats,markApproach,pump,rankedBoats,raceEnded,prepare,advanceCountdown,step,randomizeStartPositions,localWindSpeed,windAt,
+return {boats,markApproach,prestart,pump,rankedBoats,raceEnded,prepare,advanceCountdown,step,randomizeStartPositions,localWindSpeed,windAt,
+  get countdownSeconds(){return countdownSeconds;},
   get windTime(){return countdownWindTime??t;},
   get windDescriptor(){return {seed:windSeed,settings:{...activeWindSettings,vector:validateVectorWind(activeWindSettings.vector)},world:{...world}};},
   setWindDescriptor(descriptor){
@@ -779,7 +922,7 @@ return {boats,markApproach,pump,rankedBoats,raceEnded,prepare,advanceCountdown,s
 }
 Object.assign(exports,{courseBounds,createRace,onlineCourse,startLineY,startLineLeft,startLineRight,
   gridSize,gridMeters,hullOutline,boatDotRadius,hullStrokeWidth,closeHauledAngle:defaultBoatSettings.upwindAngle,
-  markRadius,markStrokeWidth,countdownSeconds,defaultWindSettings,windPresets,validateWindSettings,
+  markRadius,markStrokeWidth,defaultCountdownSeconds,validateCountdownSeconds,prestartZoom,prestartBoatScale,defaultWindSettings,windPresets,validateWindSettings,
   calculateWindDirection,windSequenceForSeed,normalizeDirection,signedDirection,limit});
 Object.assign(exports,{cpuProfiles,automaticYellowProfile,averageObservedWind,predictObservedWind});
 Object.assign(exports,{vectorWindParameters,defaultVectorWind,validateVectorWind,createSimplexNoise,createVectorWindField});

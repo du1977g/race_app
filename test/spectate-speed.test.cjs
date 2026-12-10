@@ -41,11 +41,11 @@ test('描画間隔200ms・自動レース4倍でも小刻みに計算し、描�
  const slow=setup(4),fast=setup(4);advance(slow.context,0,2000,200);advance(fast.context,0,2000,50);
  assert.equal(slow.race.time,8);assert.deepEqual(slow.race.boats.map(b=>[b.x,b.y,b.side]),fast.race.boats.map(b=>[b.x,b.y,b.side]));
 });
-test('自動レースは5艇の成績を保存してから、同じ速度で3秒後に次のレースを再開する',()=>{
+test('自動レースは5艇の成績を保存してから、同じ速度で5秒後に次のレースを再開する',()=>{
  for(const rate of [1,2,4]){
   const {race,context}=setup(rate);const timers=[];
   Object.assign(context,{clock:0,canvas:{clientWidth:640,clientHeight:480},localAspect:()=>.75,
-   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:'B',raceFrames:[],countdownSeconds:3,
+   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:'B',raceFrames:[],pendingCountdownSeconds:5,
    resetView(){},stopReplay(){},performance:{now:()=>context.clock},
    setInterval(callback,ms){timers.push({callback,ms});return timers.length;},
   });
@@ -64,9 +64,9 @@ test('自動レースは5艇の成績を保存してから、同じ速度で3秒
    assert.equal(race.format,'B');
    assert.ok(race.boats.every(b=>b.side===1&&!race.raceEnded(b)));assert.equal(race.boats[0].human,false);
    const start=context.clock;
-   context.clock=start+2999;context.frame(context.clock);assert.equal(race.time,0);assert.equal(context.countingDown,true);
-   context.clock=start+3000;context.frame(context.clock);assert.equal(context.running,true);
-   for(let i=1;i<=20;i++){context.clock=start+3000+i*50;context.frame(context.clock);}
+   context.clock=start+4999;context.frame(context.clock);assert.equal(race.time,0);assert.equal(context.countingDown,true);
+   context.clock=start+5000;context.frame(context.clock);assert.equal(context.running,true);
+   for(let i=1;i<=20;i++){context.clock=start+5000+i*50;context.frame(context.clock);}
    assert.equal(race.time,rate);assert.equal(context.spectateRate,rate);
   }
   assert.equal(timers.length,3);assert.ok(timers.every(timer=>timer.ms===50));

@@ -159,7 +159,7 @@ test('強い風向変化でも各CPU艇が2周とも上マークを回航でき�
     race.prepare(height/width, {format:'B',seed:4,boatSettings:{upwindAngle:75,tackSeconds:5},
       windSettings:{...defaultWindSettings, vector:{directionVariation:45,meanDirection:30,speedVariation:90}}});
     race.markApproach.left=.5;
-    race.boats.forEach((boat,i)=>{boat.retired=i!==slot;});
+    race.boats.forEach((boat,i)=>{boat.retired=i!==slot;boat.y=.87; /* Isolate routing from pre-start positioning. */});
     const boat=race.boats[slot];
     let upperRoundings=0;
     for(let i=1;i<=12000&&!race.raceEnded(boat);i++){

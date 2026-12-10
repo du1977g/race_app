@@ -5,7 +5,7 @@ const {readFile} = require('node:fs/promises');
 const {randomBytes} = require('node:crypto');
 const {join} = require('node:path');
 const {WebSocket, WebSocketServer} = require('ws');
-const {createRace, onlineCourse, countdownSeconds, defaultWindSettings, validateWindSettings, validateBoatSettings, validateRaceFormat} = require('./race-engine');
+const {createRace, onlineCourse, validateCountdownSeconds, defaultWindSettings, validateWindSettings, validateBoatSettings, validateRaceFormat} = require('./race-engine');
 const {createSeries, recordRace} = require('./scoring');
 
 const assets = new Map([
@@ -85,7 +85,7 @@ function publishRoom(room) {
       type: 'room', code: room.code, slot: player.slot, phase: room.phase,
       players, raceId: room.raceId, inRace: player.raceId === room.raceId, countdownMs: Math.max(0, (room.startAt ?? 0) - Date.now()),
       series: room.series, windSettings: room.windSettings, boatSettings: room.boatSettings, registrationDeadline: room.registrationDeadline,
-      raceFormat: room.raceFormat, activeRaceFormat: room.race?.format,
+      raceFormat: room.raceFormat, countdownSeconds: room.countdownSeconds, activeRaceFormat: room.race?.format,
     });
   }
 }
@@ -95,10 +95,10 @@ function snapshot(race) {
     time: race.time, wind: race.wind, speed: race.speed, windTime: race.windTime,
     order: race.rankedBoats().map(boat => race.boats.indexOf(boat)),
     boats: race.boats.map(boat => ({
-      x: boat.x, y: boat.y, side: boat.side, heading: boat.heading, localWind: boat.localWind,
+      prestartMode: boat.prestartMode, prestartRemaining: boat.prestartRemaining, x: boat.x, y: boat.y, side: boat.side, heading: boat.heading, localWind: boat.localWind,
       pumpsLeft: boat.pumpsLeft, pumpRemaining: boat.pumpRemaining,
       displayHeading: boat.displayHeading, leg: boat.leg, lap: boat.lap, turning: boat.turning,
-      markRoute: Boolean(boat.markRoute), markAssist: boat.markAssist, autoTackUntil: boat.autoTackUntil, autoJibeUntil: boat.autoJibeUntil, finishAssist: boat.finishAssist,
+      markRoute: Boolean(boat.markRoute), markAssist: boat.markAssist, startAssist: boat.startAssist, autoTackUntil: boat.autoTackUntil, autoJibeUntil: boat.autoJibeUntil, finishAssist: boat.finishAssist,
       starboardCall: boat.starboardCall,
       finishAt: boat.finishAt, dnf: boat.dnf, missedFinish: boat.missedFinish, retired: boat.retired,
     })),
@@ -160,18 +160,20 @@ function joinRoom(socket, message) {
   let room = rooms.get(code);
   if (message.type === 'create') {
     if (rooms.size >= 50) return send(socket, {type: 'error', message: '現在ルームが満室です。'});
-    let windSettings, boatSettings, raceFormat;
+    let windSettings, boatSettings, raceFormat, countdownSeconds;
     try { windSettings = validateWindSettings(message.windSettings ?? defaultWindSettings); }
     catch { return send(socket, {type: 'error', message: '風の設定が範囲外です。'}); }
     try { boatSettings = validateBoatSettings(message.boatSettings); }
     catch { return send(socket, {type: 'error', message: '艇の設定が範囲外です。'}); }
     try { raceFormat = validateRaceFormat(message.raceFormat); }
     catch { return send(socket, {type: 'error', message: 'レース形式を選択してください。'}); }
+    try { countdownSeconds = validateCountdownSeconds(message.countdownSeconds); }
+    catch { return send(socket, {type: 'error', message: 'カウントダウン時間が範囲外です。'}); }
     let newCode;
     do {
       newCode = randomBytes(4).toString('hex').toUpperCase();
     } while (rooms.has(newCode));
-    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, registrationDeadline: Date.now() + registrationMs};
+    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, countdownSeconds, registrationDeadline: Date.now() + registrationMs};
     rooms.set(newCode, room);
   }
   if (!room) return send(socket, {type: 'error', message: 'ルームが見つかりません。'});
@@ -198,7 +200,8 @@ function attach(socket, room, player) {
 
 function startRace(room, staging = false) {
   const players = members(room);
-  if (players.length < 2 || players.some(([player]) => !player.socket)) return;
+  const interrupting = staging && ['countdown', 'racing'].includes(room.phase);
+  if (!interrupting && (players.length < 2 || players.some(([player]) => !player.socket))) return;
 
   const prepared = room.phase === 'staging';
   const course = prepared ? {...room.race.markApproach} : null;
@@ -216,10 +219,10 @@ function startRace(room, staging = false) {
   }
   race.boats.forEach((boat, slot) => { boat.human = Boolean(room.seats[slot]); });
   if (!prepared) race.randomizeStartPositions();
-  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings, format: room.raceFormat});
+  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings, format: room.raceFormat, countdownSeconds: room.countdownSeconds});
   if (course) Object.assign(race.markApproach, course);
   room.phase = staging ? 'staging' : 'countdown';
-  room.startAt = staging ? null : Date.now() + countdownSeconds * 1000;
+  room.startAt = staging ? null : Date.now() + race.countdownSeconds * 1000;
   room.lastCountdownFrameAt = Date.now();
   room.tick = 0;
   room.frames = [snapshot(race)];
@@ -265,12 +268,21 @@ sockets.on('connection', socket => {
         try { raceFormat = validateRaceFormat(message.raceFormat); }
         catch { return send(socket, {type: 'windSettingsError', message: 'レース形式を選択してください。'}); }
       }
-      Object.assign(room, {windSettings, boatSettings, raceFormat});
+      let countdownSeconds = room.countdownSeconds;
+      if (message.countdownSeconds !== undefined) {
+        try { countdownSeconds = validateCountdownSeconds(message.countdownSeconds); }
+        catch { return send(socket, {type: 'windSettingsError', message: 'カウントダウン時間が範囲外です。'}); }
+      }
+      Object.assign(room, {windSettings, boatSettings, raceFormat, countdownSeconds});
       publishRoom(room);
-    } else if (message.type === 'maneuver' && room.phase === 'racing' && message.raceId === room.raceId) {
+    } else if (message.type === 'maneuver' && ['countdown','racing'].includes(room.phase) && message.raceId === room.raceId) {
       room.race.maneuver(room.race.boats[player.slot]);
+    } else if (message.type === 'prestart' && room.phase === 'countdown' && message.raceId === room.raceId && player.raceId === room.raceId) {
+      room.race.prestart(room.race.boats[player.slot],message.mode);
     } else if (message.type === 'pump' && room.phase === 'racing' && message.raceId === room.raceId && player.raceId === room.raceId) {
       room.race.pump(room.race.boats[player.slot]);
+    } else if (message.type === 'restart' && room.host === player.slot && message.raceId === room.raceId && ['staging','countdown','racing','results'].includes(room.phase)) {
+      startRace(room,true);
     } else if (message.type === 'begin' && room.phase === 'staging' &&
                room.host === player.slot && message.raceId === room.raceId) {
       startRace(room);
@@ -314,7 +326,7 @@ setInterval(() => {
       continue;
     }
     if (room.phase === 'countdown') {
-      room.race.advanceCountdown((now - room.startAt) / 1000 + countdownSeconds);
+      room.race.advanceCountdown((now - room.startAt) / 1000 + room.race.countdownSeconds);
       room.frames = [snapshot(room.race)];
       if (now >= room.startAt) {
         room.phase = 'racing';
