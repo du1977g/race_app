@@ -58,3 +58,20 @@ test('パーティクル色を描画に反映し、色指定のない表示設�
  assert.equal(canvases[1].context.strokeStyle,'#ff8800');
  assert.equal(view.settings.particleColor,'#ff8800');
 });
+
+test('拡大時のパーティクル数は設定数と表示面積に比例する',()=>{
+ const {view,race,args,output}=setup();
+ view.configure({...renderer.defaults,count:200});
+ view.render(output,race,{...args,left:0,top:0,right:args.width/2,bottom:args.height/2});
+ assert.equal(view.stats.particles,50);
+ view.render(output,race,args);
+ assert.equal(view.stats.particles,200);
+});
+
+test('スタート前の粒子は太さだけ2倍になり、開始後は通常に戻る',()=>{
+ const {view,race,args,output,canvases}=setup();
+ view.render(output,race,args);const normal=canvases[1].context.lineWidth,count=view.stats.particles;
+ view.render(output,race,{...args,time:.1,particleScale:2});
+ assert.equal(canvases[1].context.lineWidth,normal*2);assert.equal(view.stats.particles,count);
+ view.render(output,race,{...args,time:.2});assert.equal(canvases[1].context.lineWidth,normal);
+});

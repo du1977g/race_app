@@ -18,7 +18,7 @@ body{background:linear-gradient(145deg,#ffffff,#edf5ff);color:var(--white)}.logo
 .map-ranking svg{width:14px;height:18px}
 .map-ranking .boat-gap{position:absolute;top:50%;left:calc(100% + var(--ranking-gap) / 2);transform:translate(-50%,-50%);color:#41658a;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .restart-race{position:absolute;top:8px;left:8px;z-index:4;min-height:40px;background:#fffffff2}.restart-race:disabled{opacity:.5;cursor:default}.replay-controls{position:absolute;top:0;left:4px;right:4px;z-index:2;display:flex;justify-content:center;gap:4px;pointer-events:none}
-.race-actions [aria-pressed="true"]{outline:3px solid #ffb66e;outline-offset:2px}.start-countdown{position:absolute;inset:8px 0 auto;z-index:3;display:grid;justify-items:center;pointer-events:none;color:#176ad1;font:800 40px Manrope,sans-serif}.start-countdown span{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#ffffffe6;box-shadow:0 4px 20px #215ca026}
+.race-actions [aria-pressed="true"]{outline:3px solid #ffb66e;outline-offset:2px}.start-countdown{position:absolute;inset:0;z-index:3;display:grid;place-items:center;container-type:size;overflow:hidden;pointer-events:none;color:rgb(220 45 55 / 12%)}.start-countdown span{font:800 min(120cqh,140cqw)/.8 Manrope,sans-serif;font-variant-numeric:tabular-nums}
 .replay-button{pointer-events:auto;min-height:30px;height:30px;padding:2px clamp(3px,1.5vw,12px);white-space:nowrap;font-size:clamp(10px,3.5vw,13px);border:1px solid #176ad1;border-radius:8px;background:#ffffff;color:#176ad1;font-weight:700;cursor:pointer;touch-action:manipulation}.replay-button[hidden]{display:none}
 .online-panel{margin-bottom:16px;padding:10px 14px;border:1px solid #bfd6ef;border-radius:10px;background:#fff}
 .online-panel summary{cursor:pointer;font-weight:800}
@@ -66,6 +66,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 .wind-scale{position:absolute;right:8px;bottom:8px;width:128px;height:44px;padding:4px 10px;border:1px solid #bfd6ef;border-radius:10px;background:#fffffff0;box-shadow:0 3px 12px #215ca012;pointer-events:none;color:#173b60}.wind-scale-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;line-height:12px;font-size:9px;font-weight:700}.wind-scale-title span{color:#58738e;font:8px 'DM Mono',monospace}.wind-scale-bar{height:6px;border:1px solid #b9cfe3;border-radius:4px;background:linear-gradient(to right,#fff,#87b9e8)}.wind-scale-values{display:flex;justify-content:space-between;margin-top:2px;font:8px 'DM Mono',monospace;color:#41658a}
 .canvas-wrap .spectator-controls .spectate-btn{width:128px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid #96bce8;border-radius:10px;background:#fffffff2;color:#24517d;font-size:12px;font-weight:700;letter-spacing:.02em;box-shadow:0 3px 12px #215ca012;transition:background .18s,border-color .18s,box-shadow .18s}.spectate-btn::before{content:'';width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid currentColor}.canvas-wrap .spectate-btn:hover:not(:disabled){background:#e9f3ff;border-color:#176ad1;filter:none;box-shadow:0 4px 14px #215ca026}.canvas-wrap .spectate-btn[aria-pressed=true]{background:#176ad1;border-color:#176ad1;color:#fff}.canvas-wrap .spectate-btn[aria-pressed=true]:hover{background:#125bb7}.spectate-btn[aria-pressed=true]::before{width:8px;height:8px;border:0;border-radius:2px;background:currentColor}.canvas-wrap .spectate-btn:disabled{opacity:.5;box-shadow:none}
 .race-action-row{display:flex;gap:10px}.race-action-row .tackbtn{flex:1;min-width:0}.race-actions .pump-btn{background:#d96b12;color:#fff;box-shadow:0 5px 18px #d96b1226}.race-card:has(.online-course)+.race-actions{width:100%;max-width:680px;margin-inline:auto}
+.canvas-wrap .restart-race{width:128px;height:44px;min-height:44px;padding:8px;border-radius:10px;font-size:12px;flex:none}
+.start-countdown.early{place-items:start center;padding-top:16px}.start-countdown.early span{font-size:min(40cqh,46.6667cqw)}
 </style>
 </head>
 <body><main class="shell">
@@ -102,7 +104,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <div class="grid" id="raceView">
 <aside class="map-ranking" aria-label="現在の順位"><ol id="raceRanking" role="list"></ol></aside>
 <div id="lapStatus" class="map-ranking" hidden></div>
-<section class="race-card"><div class="canvas-wrap"><canvas id="course"></canvas><button class="btn restart-race" id="restartRace">リスタート</button><div class="start-countdown" id="startCountdown" role="status" aria-live="polite" hidden><span id="startCountdownValue"></span></div><div class="replay-controls" role="group" aria-label="リプレイ操作">
+<section class="race-card"><div class="canvas-wrap"><canvas id="course"></canvas><button class="btn restart-race" id="restartRace">リスタート</button><div class="start-countdown" id="startCountdown" role="status" aria-live="off" hidden><span id="startCountdownValue"></span></div><div class="replay-controls" role="group" aria-label="リプレイ操作">
 <button class="replay-button" id="replayBack" hidden>10秒戻す</button>
 <button class="replay-button" id="replayPause" hidden>一時停止</button>
 <button class="replay-button" id="replayForward" hidden>10秒進む</button>
@@ -141,7 +143,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </div>
 <section id="windRacePanel" role="tabpanel" aria-labelledby="windRaceTab" tabindex="0">
 <div class="wind-setting"><label for="racePlaybackRate">レースの再生速度（CPU対戦・自動レース）</label><input id="racePlaybackRate" type="range" min="1" max="4" step="0.5" value="1" style="--range-fill:0%"><output id="racePlaybackRateValue" for="racePlaybackRate">1倍</output></div>
-<div class="wind-setting"><label for="countdownSeconds">カウントダウン時間</label><input id="countdownSeconds" type="range" min="5" max="30" step="5" value="10" style="--range-fill:20%"><output id="countdownSecondsValue" for="countdownSeconds">10秒</output></div>
+<div class="wind-setting"><label for="countdownSeconds">カウントダウン時間</label><input id="countdownSeconds" type="range" min="5" max="30" step="5" value="15" style="--range-fill:40%"><output id="countdownSecondsValue" for="countdownSeconds">15秒</output></div>
 <fieldset class="race-format-options" id="raceFormatOptions" aria-label="レース形式">
 <label><input type="radio" name="raceFormat" value="A" checked><strong>レースA</strong><small>上マークを1回まわってフィニッシュ</small></label>
 <label><input type="radio" name="raceFormat" value="B"><strong>レースB</strong><small>上マーク、下マーク、上マークの順に回ってフィニッシュ</small></label>
@@ -270,12 +272,15 @@ return p*p*(3-2*p);
 function frameCourse(width,height,now){
 const prestart=countingDown||online?.phase==='countdown'&&online.hasFrame&&race.windTime<0;
 if(!replaying&&prestart){
+  if(!view.prestart)windRenderer.reset();
   const padding=24,topPadding=72;
-  const left=Math.min((startLineLeft*width-markRadius),...boats.map(boat=>boat.x*width));
-  const right=Math.max((startLineRight*width+markRadius),...boats.map(boat=>boat.x*width));
-  const top=startLineY*height-markRadius;
-  const bottom=Math.max(startLineY*height+22,...boats.map(boat=>boat.y*height));
-  const zoom=Math.min(prestartZoom,Math.max(1,width-2*padding)/(right-left),Math.max(1,height-topPadding-padding)/(bottom-top));
+  const boatScale=(startLineRight-startLineLeft)*width/200;
+  const boatPadding=18*boatScale;
+  const left=Math.min(startLineLeft*width-markRadius,...boats.map(boat=>boat.x*width-boatPadding));
+  const right=Math.max(startLineRight*width+markRadius,...boats.map(boat=>boat.x*width+boatPadding));
+  const top=Math.min(startLineY*height-markRadius,...boats.map(boat=>boat.y*height-boatPadding));
+  const bottom=Math.max(startLineY*height+markRadius,...boats.map(boat=>boat.y*height+boatPadding));
+  const zoom=Math.min(Math.max(1,width-2*padding)/(right-left),Math.max(1,height-topPadding-padding)/(bottom-top));
   Object.assign(view,{prestart:true,zoom,x:(width-(left+right)*zoom)/2,y:(height+topPadding-padding-(top+bottom)*zoom)/2});
   return;
 }
@@ -358,7 +363,7 @@ function drawVectorWind(width,height,left,top,right,bottom){
   const moving=(running||countingDown||online?.phase==='countdown'||replaying)&&!(replaying&&replayPaused);
   const previousTime=visualClock;
   visualClock=visualClock===null||Math.abs(visualClock-race.windTime)>2||!moving?race.windTime:visualClock+(race.windTime-visualClock)*(1-Math.exp(-delta/80));
-  windRenderer.render(ctx,race,{width,height,left,top,right,bottom,time:visualClock,dt:moving&&previousTime!==null?Math.max(0,visualClock-previousTime):delta/1000,animate:!finished&&!(replaying&&replayPaused)});
+  windRenderer.render(ctx,race,{width,height,left,top,right,bottom,time:visualClock,particleScale:view.prestart?2:1,dt:moving&&previousTime!==null?Math.max(0,visualClock-previousTime):delta/1000,animate:!finished&&!(replaying&&replayPaused)});
 }
 function visualBoat(boat){
   const now=performance.now();
@@ -390,11 +395,16 @@ for(let gridY=Math.floor(mapTop/gridSize)*gridSize;gridY<=mapBottom;gridY+=gridS
 for(let gridX=Math.floor(mapLeft/gridSize)*gridSize;gridX<=mapRight;gridX+=gridSize){ctx.beginPath();ctx.moveTo(gridX,mapTop);ctx.lineTo(gridX,mapBottom);ctx.stroke();}
 // course and start line
 const left=w*startLineLeft,right=w*startLineRight,top=h*markApproach.y,bottom=h*startLineY,mark=w*markApproach.left;
-ctx.strokeStyle='#ec4899';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(left,bottom);ctx.lineTo(right,bottom);ctx.stroke();
+const startBoatLength=(right-left)/10;
+const startBuoyStroke=view.prestart?startBoatLength/30:markStrokeWidth;
+const startBuoyRadius=view.prestart?(startBoatLength*2/3-startBuoyStroke)/2:markRadius;
+ctx.strokeStyle='#ec4899';ctx.lineWidth=view.prestart?startBoatLength/10:2;ctx.beginPath();ctx.moveTo(left,bottom);ctx.lineTo(right,bottom);ctx.stroke();
 ctx.fillStyle='#ec4899';ctx.strokeStyle='#000000';ctx.lineWidth=markStrokeWidth;
 for(const [x,y] of [[mark,top],[left,bottom],[right,bottom]]){
   ctx.beginPath();
-  ctx.arc(x,y,markRadius,0,Math.PI*2);
+  const startBuoy=y===bottom;
+  ctx.lineWidth=startBuoy?startBuoyStroke:markStrokeWidth;
+  ctx.arc(x,y,startBuoy?startBuoyRadius:markRadius,0,Math.PI*2);
   ctx.fill();ctx.stroke();
 }
 ctx.fillStyle='#41658a';ctx.font='9px Manrope';ctx.textAlign='center';ctx.fillText('START / FINISH',w*.5,bottom+19);
@@ -426,7 +436,7 @@ const pumping=boat.pumpRemaining>0&&!raceEnded(boat);
 const maneuverUntil=Math.max(boat.autoTackUntil??0,boat.autoJibeUntil??0);
 ctx.save();
 ctx.translate(bx,by);
-const scale=view.prestart?prestartBoatScale:1;
+const scale=view.prestart?(startLineRight-startLineLeft)*width/200:1;
 ctx.scale(scale,scale);
 ctx.save();ctx.rotate(pose.angle);
 ctx.lineJoin='round';ctx.shadowBlur=0;ctx.setLineDash([]);
@@ -545,7 +555,7 @@ function startRace(watch=false){
 if(running||countingDown)return;
 stopReplay();spectating=watch;ownBoat().human=!spectating;
 if(finished)race.randomizeStartPositions();
-prepareLocalRace();startAt=performance.now()+race.countdownSeconds*1000;last=startAt;running=false;countingDown=true;updateRaceButton();clearInterval(interval);interval=setInterval(()=>frame(performance.now()),50);draw();
+prepareLocalRace();startAt=performance.now()+race.countdownSeconds*1000;last=startAt;running=false;countingDown=true;updateRaceButton();clearInterval(interval);interval=setInterval(()=>frame(performance.now()),50);lastActualPaint=-Infinity;draw();
 }
 function restartRace(){
 if(online){if(!$('restartRace').disabled)roomClient.restart(online.raceId);return;}
@@ -565,7 +575,7 @@ $('restartRace').hidden=!(running||countingDown||['countdown','racing'].includes
 $('restartRace').disabled=Boolean(online&&(!online.connected||!online.players.some(player=>player.slot===online.slot&&player.host)));
 const seconds=countdownRemaining();
 updateCountdownVoice(seconds);
-$('startCountdown').hidden=!seconds;$('startCountdownValue').textContent=seconds||'';
+$('startCountdown').hidden=!seconds;$('startCountdown').classList.toggle('early',seconds>5);$('startCountdownValue').textContent=seconds||'';
 for(const id of ['replayBack','replayPause','replayForward'])$(id).hidden=!replaying;
 $('replayPause').textContent=replayPaused?'再開':'一時停止';
 const boat=ownBoat();

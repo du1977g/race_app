@@ -7,7 +7,7 @@ function setup(boatSettings){
  race.randomizeStartPositions();race.prepare(.75,{boatSettings});
  const boat=race.boats[0];
  race.boats.slice(1).forEach(b=>b.retired=true);
- Object.assign(boat,{x:.5,y:.7,human:true});
+ Object.assign(boat,{x:.5,y:.7,human:true,side:1});
  race.step(0,0,640,480);
  return {race,boat};
 }
@@ -97,7 +97,7 @@ test('CPU対戦の画面同期後もクリックで発動し、3秒後に再使�
  assert.equal(boat.pumpRemaining,0);click();
  assert.equal(boat.pumpsLeft,1);assert.equal(boat.pumpRemaining,3);
  race.prepare(.75);race.advanceCountdown(1);context.syncLocalRace();
- assert.equal(race.windTime,-9);assert.equal(race.pump(boat),false);
+ assert.equal(race.windTime,-14);assert.equal(race.pump(boat),false);
 });
 
 test('CPUはスタート・上り中盤・下りで3回使い、人間の艇は自動発動しない',()=>{

@@ -62,7 +62,7 @@ test('自動レースは5艇の成績を保存してから、同じ速度で5秒
    assert.equal(context.countingDown,true);assert.equal(context.running,false);assert.equal(context.finished,false);
    assert.equal(race.time,0);assert.equal(context.raceFrames.length,0);
    assert.equal(race.format,'B');
-   assert.ok(race.boats.every(b=>b.side===1&&!race.raceEnded(b)));assert.equal(race.boats[0].human,false);
+   assert.ok(race.boats.every(b=>[1,-1].includes(b.side)&&!race.raceEnded(b)));assert.equal(race.boats[0].human,false);
    const start=context.clock;
    context.clock=start+4999;context.frame(context.clock);assert.equal(race.time,0);assert.equal(context.countingDown,true);
    context.clock=start+5000;context.frame(context.clock);assert.equal(context.running,true);

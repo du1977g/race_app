@@ -48,7 +48,7 @@ test('設定した上り・下り角度と旋回時間を使用する', () => {
     race.prepare(.75, {boatSettings});
     const boat = race.boats[0];
     race.boats.slice(1).forEach(other => { other.retired = true; });
-    Object.assign(boat, {x: .5, y: .45, leg});
+    Object.assign(boat, {x: .5, y: .45, side:1, leg});
     race.advanceCountdown(0);
     assert.ok(Math.abs(boat.heading * 180 / Math.PI - angle) < 1e-9);
     assert.equal(race.maneuver(boat), true);

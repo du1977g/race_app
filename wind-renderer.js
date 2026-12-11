@@ -22,7 +22,7 @@ function create({createCanvas,random}){
  const hc=heat.getContext('2d'),tc=trails.getContext('2d'),sc=scratch.getContext('2d');
  const image=hc.createImageData(64,64),N=65,lo=-.25,span=1.5;
  let settings={...defaults},particles=[],signature='',tick=null,gridA,gridB,previous=null,lastTime=null;
- let fieldSamples=0;
+ let fieldSamples=0,lastParticleScale=1;
  function clearTrails(){tc.clearRect(0,0,trails.width,trails.height);previous=null;}
  function reset(){signature='';particles=[];tick=null;lastTime=null;clearTrails();}
  function configure(value){settings=validate(value);particles=[];clearTrails();}
@@ -52,9 +52,10 @@ function create({createCanvas,random}){
   p.y=(viewport.top+random()*(viewport.bottom-viewport.top))/h;
   p.life=3+random()*3;p.age=random()*p.life*.5;return p;
  }
- function render(ctx,race,{width:w,height:h,left,top,right,bottom,time,dt=0,animate=true}){
+ function render(ctx,race,{width:w,height:h,left,top,right,bottom,time,dt=0,animate=true,particleScale=1}){
   const descriptor=race.windDescriptor,config=descriptor.settings.vector,key=JSON.stringify(descriptor),viewport={left,top,right,bottom};
   if(key!==signature){reset();signature=key;}
+  if(particleScale!==lastParticleScale){clearTrails();lastParticleScale=particleScale;}
   const step=1/config.updateHz,nextTick=Math.floor(time*config.updateHz);
   if(nextTick!==tick){
    gridA=nextTick===tick+1&&gridB?gridB:buildGrid(race,nextTick*step);
@@ -83,9 +84,12 @@ function create({createCanvas,random}){
    tc.drawImage(scratch,(previous.left-left)/(right-left)*pw,(previous.top-top)/(bottom-top)*ph,pw*sx,ph*sy);
   }
   if(elapsed){tc.save();tc.globalCompositeOperation='destination-out';tc.fillStyle='rgba(0,0,0,'+(1-Math.exp(-elapsed/settings.trailSeconds))+')';tc.fillRect(0,0,pw,ph);tc.restore();}
-  while(particles.length<settings.count)particles.push(seedParticle({},viewport,descriptor.world,w,h));
-  if(particles.length>settings.count)particles.length=settings.count;
-  tc.save();tc.globalAlpha=settings.opacity;tc.strokeStyle=settings.particleColor;tc.lineWidth=Math.max(.6,resolution);tc.lineCap='round';tc.beginPath();
+  // Preserve the configured particle density when zooming into a small course area.
+  const visibleFraction=clamp((right-left)*(bottom-top)/(w*h),0,1);
+  const particleCount=Math.round(settings.count*visibleFraction);
+  while(particles.length<particleCount)particles.push(seedParticle({},viewport,descriptor.world,w,h));
+  if(particles.length>particleCount)particles.length=particleCount;
+  tc.save();tc.globalAlpha=settings.opacity;tc.strokeStyle=settings.particleColor;tc.lineWidth=Math.max(.6,resolution)*particleScale;tc.lineCap='round';tc.beginPath();
   if(elapsed)for(const p of particles){
    const x=p.x,y=p.y,wind=sampleGrid(x,y,blend,race,time);
    p.x+=wind.vx*elapsed*settings.speedMultiplier/descriptor.world.width;

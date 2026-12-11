@@ -9,6 +9,8 @@ function controlled(){
  const source=readFileSync(join(__dirname,'../race-engine.js'),'utf8').replace('return {boats,markApproach,','return {observeWind,tacticalHeading,sailingHeading,advanceFleet,boats,markApproach,');
  const context=vm.createContext({module:{exports:{}}});vm.runInContext(source,context);
  const race=context.module.exports.createRace({cpuProfiles:true,seed:42,spatialSpeed:false});race.boats.forEach(b=>b.x=.5);race.prepare(.75);Object.assign(race.markApproach,{left:.5,right:.54125,y:.16});
+ // Test the base profile rules separately from per-race lane preferences.
+ race.boats.forEach(boat=>{boat.cpuVariation=null;boat.side=1;boat.startTack=1;});
  return race;
 }
 function observe(race,time,wind){race.setViewState({time,wind,speed:12});race.observeWind();}
@@ -82,7 +84,7 @@ test('同じ風・開始位置の60レースで戦術に応じたタック頻度
  for(const preset of comparisonWinds){
   const metrics=cpuProfiles.map(()=>({tacks:0,offset:0,samples:0}));
   for(let seed=1;seed<=20;seed++){
-   const r=createRace({cpuProfiles:true,windSettings:preset,seed,spatialSpeed:false});r.boats.forEach((b,i)=>b.x=.46+((i+seed)%5)*.02);r.prepare(.75);Object.assign(r.markApproach,{left:.5,right:.54125,y:.16});r.boats[0].retired=true;
+   const r=createRace({cpuProfiles:true,windSettings:preset,seed,spatialSpeed:false});r.boats.forEach((b,i)=>b.x=.46+((i+seed)%5)*.02);r.prepare(.75);Object.assign(r.markApproach,{left:.5,right:.54125,y:.16});r.boats[0].retired=true;r.boats.forEach(b=>{b.side=1;b.startTack=1;});
    const sides=r.boats.map(b=>b.side);
    for(let i=1;i<=6000&&!r.boats.every(r.raceEnded);i++){
     r.step(i*.05,.05,640,480);
@@ -95,7 +97,37 @@ test('同じ風・開始位置の60レースで戦術に応じたタック頻度
   }
   assert.ok(metrics.every(m=>m.tacks>0));
   const offsets=metrics.map(m=>m.offset/m.samples);
-  assert.ok(offsets[2]<offsets[1]*.85&&offsets[2]<offsets[3]);
+  // Random lane choices narrow the historical gap; GUARDIAN still stays closer to center.
+  assert.ok(offsets[2]<offsets[1]&&offsets[2]<offsets[3]);
   console.log('CPU試走',preset,metrics.map((m,i)=>({name:cpuProfiles[i].name,tacks:m.tacks/20,centerDistance:Number((offsets[i]*640).toFixed(1))})));
+ }
+});
+
+test('A・Bの同じ性能・風・開始位置でもランダムなコース選択で艇が分かれる',()=>{
+ for(const format of ['A','B']){
+  const run=(seed,varied)=>{
+   const tracks=[];
+   for(let slot=0;slot<5;slot++){
+    const race=createRace({cpuProfiles:true,seed,spatialSpeed:false,windSettings:{amplitude:0,period:20,irregularity:0}});
+    race.prepare(.75,{format});
+    Object.assign(race.markApproach,{left:.5,right:.54125,y:.16});
+    race.boats.forEach((boat,index)=>{
+     Object.assign(boat,{human:false,side:1,startTack:1,retired:index!==slot,cpuProfile:automaticYellowProfile,x:.5,y:.86,started:true});
+     if(!varied)boat.cpuVariation=null;
+    });
+    const track=[];
+    for(let i=1;i<=600;i++){
+     race.step(i*.05,.05,640,480);
+     if(i%20===0)track.push(race.boats[slot].x);
+    }
+    tracks.push(track);
+   }
+   return tracks[0].map((_,i)=>tracks.map(track=>track[i]));
+  };
+  const varied=run(42,true),uniform=run(42,false);
+  assert.deepEqual(varied,run(42,true),'同じシードなら判断を再現できる');
+  assert.notDeepEqual(varied,run(43,true),'別レースではコースの好みが変わる');
+  assert.ok(uniform.every(xs=>Math.max(...xs)-Math.min(...xs)<1e-10));
+  assert.ok(varied.some(xs=>Math.max(...xs)-Math.min(...xs)>.04),`艇ごとの進路に十分な差が出る: ${Math.max(...varied.map(xs=>Math.max(...xs)-Math.min(...xs)))}`);
  }
 });

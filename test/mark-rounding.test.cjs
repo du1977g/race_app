@@ -35,9 +35,9 @@ test('赤線は下からの接触でスターボードを強制タック、ポ�
   for(const [format,lap] of cases)for(const side of [1,-1]){
     const {race,boat}=setup(format);place(boat,-60,10,side,lap);
     race.moveBoat(boat,0,30/height,1,width,height);
-    near(boat.y*height,markY);assert.equal(boat.markAssist,'red');
+    near(boat.y*height,markY+4);assert.equal(boat.markAssist,'red');
     if(side===1){assert.equal(boat.side,-1);assert.equal(boat.turning,true);near(boat.x*width,markX-60);}
-    else{assert.equal(boat.turning,false);near(boat.x*width,markX-40);}
+    else{assert.equal(boat.turning,false);near(boat.x*width,markX-36);}
   }
 });
 
@@ -54,9 +54,9 @@ test('濃紺線は20px上にあり、ポートを強制タック、スターボ�
   for(const [format,lap] of cases)for(const side of [1,-1]){
     const {race,boat}=setup(format);place(boat,80,-10,side,lap);
     race.moveBoat(boat,0,30/height,1,width,height);
-    near(boat.y*height,markY-20);assert.equal(boat.markAssist,'blue');
+    near(boat.y*height,markY-16);assert.equal(boat.markAssist,'blue');
     if(side===-1){assert.equal(boat.side,1);assert.equal(boat.turning,true);near(boat.x*width,markX+80);}
-    else{assert.equal(boat.turning,false);near(boat.x*width,markX+60);}
+    else{assert.equal(boat.turning,false);near(boat.x*width,markX+56);}
   }
 });
 
@@ -91,7 +91,7 @@ test('緑線は右から到達した上り艇だけ回航させ、到達位置�
 
 test('濃紺線に沿って緑線へ進み、回航終了後はスターボードの下りになりジャイブできる',()=>{
   for(const [format,lap] of cases){
-    const {race,boat,step}=setup(format);place(boat,25,-19,-1,lap);
+    const {race,boat,step}=setup(format);place(boat,25,-15,-1,lap);
     race.moveBoat(boat,0,2/height,1,width,height);
     let rounded=false;
     for(let i=1;i<500&&boat.leg==='upwind';i++){
@@ -110,7 +110,7 @@ test('回航距離は通常の上り速度で進み、強制タック中は停�
     const before=route.distance;step(.05,.05,speed);
     near(route.distance,Math.min(total,before+.0334*speed/12*height*.05));
   }
-  const {race,boat,step}=setup();place(boat,-60,1);
+  const {race,boat,step}=setup();place(boat,-60,5);
   race.moveBoat(boat,0,2/height,1,width,height);
   const x=boat.x,y=boat.y;
   step(.05);near(boat.x,x);near(boat.y,y);assert.equal(boat.turning,true);

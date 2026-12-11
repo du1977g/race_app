@@ -64,7 +64,7 @@ test('各艇は同じ場の局所風に対して55度で進み、局所風速が
  assert.notDeepEqual(a.localWind,b.localWind);
  for(const [i,boat] of [a,b].entries()){
   assert.deepEqual(boat.localWind,race.windAt(before[i].x,before[i].y));
-  assert.ok(Math.abs(boat.heading-(signedDirection(boat.localWind.direction)-55)*Math.PI/180)<1e-10);
+  assert.ok(Math.abs(boat.heading-(signedDirection(boat.localWind.direction)-boat.side*55)*Math.PI/180)<1e-10);
   const distance=Math.hypot((boat.x-before[i].x)*640,(boat.y-before[i].y)*480);
   assert.ok(Math.abs(distance-.0334*boat.localWind.speed/6*480*.05)<1e-10);
  }

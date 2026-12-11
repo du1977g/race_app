@@ -27,7 +27,7 @@ function setup(format = 'A', cpuProfiles = false) {
   return {race, boat, step};
 }
 
-test('プレイヤー艇とCPU艇は再戦でもスターボードで待機し、自動タック表示を消す', () => {
+test('プレイヤー艇とCPU艇は再戦で初期タックを選び、自動タック表示を消す', () => {
   const {race} = setup();
   for (const format of ['A', 'B']) {
     race.boats.forEach((boat, slot) => {
@@ -35,8 +35,8 @@ test('プレイヤー艇とCPU艇は再戦でもスターボードで待機し�
     });
     race.prepare(height / width, {format});
     for (const boat of race.boats) {
-      assert.equal(boat.side, 1);
-      assert.equal(boat.startTack, 1);
+      assert.ok([1,-1].includes(boat.side));
+      assert.equal(boat.startTack, boat.side);
       assert.equal(boat.turning, false);
       assert.equal(boat.autoTackUntil, 0);
     }
@@ -159,7 +159,7 @@ test('強い風向変化でも各CPU艇が2周とも上マークを回航でき�
     race.prepare(height/width, {format:'B',seed:4,boatSettings:{upwindAngle:75,tackSeconds:5},
       windSettings:{...defaultWindSettings, vector:{directionVariation:45,meanDirection:30,speedVariation:90}}});
     race.markApproach.left=.5;
-    race.boats.forEach((boat,i)=>{boat.retired=i!==slot;boat.y=.87; /* Isolate routing from pre-start positioning. */});
+    race.boats.forEach((boat,i)=>{boat.retired=i!==slot;boat.x=.456+i*.022;boat.y=.87; /* Isolate routing from pre-start positioning. */});
     const boat=race.boats[slot];
     let upperRoundings=0;
     for(let i=1;i<=12000&&!race.raceEnded(boat);i++){
