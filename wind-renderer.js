@@ -17,13 +17,13 @@ function validate(value={}){
 function create({createCanvas,random}){
  // Keep visual randomness independent of the game's course/start randomizer.
  if(!random){let state=Date.now()>>>0;random=()=>{state=(state+0x6d2b79f5)>>>0;let v=state;v=Math.imul(v^(v>>>15),v|1);v^=v+Math.imul(v^(v>>>7),v|61);return ((v^(v>>>14))>>>0)/4294967296;};}
- const heat=createCanvas(),trails=createCanvas(),scratch=createCanvas();
+ const heat=createCanvas(),trails=createCanvas();
  heat.width=64;heat.height=64;
- const hc=heat.getContext('2d'),tc=trails.getContext('2d'),sc=scratch.getContext('2d');
+ const hc=heat.getContext('2d'),tc=trails.getContext('2d');
  const image=hc.createImageData(64,64),N=65,lo=-.25,span=1.5;
- let settings={...defaults},particles=[],signature='',tick=null,gridA,gridB,previous=null,lastTime=null;
- let fieldSamples=0,lastParticleScale=1;
- function clearTrails(){tc.clearRect(0,0,trails.width,trails.height);previous=null;}
+ let settings={...defaults},particles=[],signature='',tick=null,gridA,gridB,lastTime=null;
+ let fieldSamples=0,lastParticleScale=1,trailClock=0,trailFrames=[];
+ function clearTrails(){tc.clearRect(0,0,trails.width,trails.height);trailFrames=[];trailClock=0;}
  function reset(){signature='';particles=[];tick=null;lastTime=null;clearTrails();}
  function configure(value){settings=validate(value);particles=[];clearTrails();}
  function buildGrid(race,time){
@@ -50,7 +50,7 @@ function create({createCanvas,random}){
  function seedParticle(p,viewport,world,w,h){
   p.x=(viewport.left+random()*(viewport.right-viewport.left))/w;
   p.y=(viewport.top+random()*(viewport.bottom-viewport.top))/h;
-  p.life=3+random()*3;p.age=random()*p.life*.5;return p;
+  p.life=3+random()*3;p.age=random()*p.life*.5;p.trailFrame=null;p.trailSegment=null;return p;
  }
  function render(ctx,race,{width:w,height:h,left,top,right,bottom,time,dt=0,animate=true,particleScale=1}){
   const descriptor=race.windDescriptor,config=descriptor.settings.vector,key=JSON.stringify(descriptor),viewport={left,top,right,bottom};
@@ -74,35 +74,50 @@ function create({createCanvas,random}){
   ctx.save();ctx.fillStyle=settings.weakColor;ctx.fillRect(left,top,right-left,bottom-top);ctx.imageSmoothingEnabled=true;
   ctx.drawImage(heat,lo*w,lo*h,span*w,span*h);
   const resolution=Math.min(1,1200/w,900/h),pw=Math.max(1,Math.round(w*resolution)),ph=Math.max(1,Math.round(h*resolution));
-  if(trails.width!==pw||trails.height!==ph){trails.width=scratch.width=pw;trails.height=scratch.height=ph;clearTrails();}
+  if(trails.width!==pw||trails.height!==ph){trails.width=pw;trails.height=ph;clearTrails();}
   if(lastTime!==null&&(time<lastTime-.001||Math.abs(time-lastTime)>2)){particles=[];clearTrails();}
   const elapsed=animate?clamp(dt,0,.25):0;
-  // Reproject the old trail layer when the camera moves, before fading it.
-  if(previous&&(previous.left!==left||previous.top!==top||previous.right!==right||previous.bottom!==bottom)){
-   sc.clearRect(0,0,pw,ph);sc.drawImage(trails,0,0);tc.clearRect(0,0,pw,ph);
-   const sx=(previous.right-previous.left)/(right-left),sy=(previous.bottom-previous.top)/(bottom-top);
-   tc.drawImage(scratch,(previous.left-left)/(right-left)*pw,(previous.top-top)/(bottom-top)*ph,pw*sx,ph*sy);
-  }
-  if(elapsed){tc.save();tc.globalCompositeOperation='destination-out';tc.fillStyle='rgba(0,0,0,'+(1-Math.exp(-elapsed/settings.trailSeconds))+')';tc.fillRect(0,0,pw,ph);tc.restore();}
+  trailClock+=elapsed;
+  // Redraw a finite history: repeated 8-bit alpha erasure leaves faint pixels
+  // behind forever. World coordinates also avoid resampling old pixels on pan.
+  while(trailFrames.length&&trailClock-trailFrames[0].at>=settings.trailSeconds)trailFrames.shift();
+  tc.clearRect(0,0,pw,ph);
   // Preserve the configured particle density when zooming into a small course area.
   const visibleFraction=clamp((right-left)*(bottom-top)/(w*h),0,1);
   const particleCount=Math.round(settings.count*visibleFraction);
   while(particles.length<particleCount)particles.push(seedParticle({},viewport,descriptor.world,w,h));
   if(particles.length>particleCount)particles.length=particleCount;
-  tc.save();tc.globalAlpha=settings.opacity;tc.strokeStyle=settings.particleColor;tc.lineWidth=Math.max(.6,resolution)*particleScale;tc.lineCap='round';tc.beginPath();
+  // Keep at most ten history samples per second. Extend the newest segment
+  // every frame so particle heads still move smoothly at the display rate.
+  const previousFrame=trailFrames.at(-1);
+  const frame=previousFrame&&trailClock-previousFrame.at<.1-1e-9?previousFrame:{at:trailClock,segments:[]};
   if(elapsed)for(const p of particles){
    const x=p.x,y=p.y,wind=sampleGrid(x,y,blend,race,time);
    p.x+=wind.vx*elapsed*settings.speedMultiplier/descriptor.world.width;
    p.y+=wind.vy*elapsed*settings.speedMultiplier/descriptor.world.height;p.age+=elapsed;
    if(p.age>=p.life||p.x*w<left||p.x*w>right||p.y*h<top||p.y*h>bottom){seedParticle(p,viewport,descriptor.world,w,h);continue;}
-   tc.moveTo((x*w-left)/(right-left)*pw,(y*h-top)/(bottom-top)*ph);
-   tc.lineTo((p.x*w-left)/(right-left)*pw,(p.y*h-top)/(bottom-top)*ph);
+   if(p.trailFrame===frame){p.trailSegment[2]=p.x;p.trailSegment[3]=p.y;}
+   else{
+    p.trailSegment=[x,y,p.x,p.y];p.trailFrame=frame;
+    frame.segments.push(p.trailSegment);
+   }
   }
-  tc.stroke();tc.restore();
+  if(frame!==previousFrame&&frame.segments.length)trailFrames.push(frame);
+  tc.save();tc.strokeStyle=settings.particleColor;tc.lineWidth=Math.max(.6,resolution)*particleScale;tc.lineCap='round';
+  for(const frame of trailFrames){
+   tc.globalAlpha=settings.opacity*(1-(trailClock-frame.at)/settings.trailSeconds);
+   tc.beginPath();
+   for(const [x,y,nextX,nextY] of frame.segments){
+    tc.moveTo((x*w-left)/(right-left)*pw,(y*h-top)/(bottom-top)*ph);
+    tc.lineTo((nextX*w-left)/(right-left)*pw,(nextY*h-top)/(bottom-top)*ph);
+   }
+   tc.stroke();
+  }
+  tc.restore();
   ctx.drawImage(trails,left,top,right-left,bottom-top);ctx.restore();
-  previous=viewport;lastTime=time;
+  lastTime=time;
  }
- return {render,configure,reset,get settings(){return {...settings};},get stats(){return {particles:particles.length,fieldSamples};}};
+ return {render,configure,reset,get settings(){return {...settings};},get stats(){return {particles:particles.length,fieldSamples,trailFrames:trailFrames.length,trailSegments:trailFrames.reduce((count,frame)=>count+frame.segments.length,0)};}};
 }
 Object.assign(exports,{create,defaults,parameters,validate});
 })(typeof module==='object'?module.exports:(globalThis.WindParticles={}));

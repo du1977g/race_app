@@ -5,7 +5,7 @@ const {readFile} = require('node:fs/promises');
 const {randomBytes} = require('node:crypto');
 const {join} = require('node:path');
 const {WebSocket, WebSocketServer} = require('ws');
-const {createRace, onlineCourse, validateCountdownSeconds, defaultWindSettings, validateWindSettings, validateBoatSettings, validateRaceFormat} = require('./race-engine');
+const {createRace, onlineCourse, validateCountdownSeconds, defaultWindSettings, validateWindSettings, validateBoatSettings, validateRaceFormat, validateStartLineAngle, validateStartLineAngleMode} = require('./race-engine');
 const {createSeries, recordRace} = require('./scoring');
 
 const assets = new Map([
@@ -86,6 +86,7 @@ function publishRoom(room) {
       players, raceId: room.raceId, inRace: player.raceId === room.raceId, countdownMs: Math.max(0, (room.startAt ?? 0) - Date.now()),
       series: room.series, windSettings: room.windSettings, boatSettings: room.boatSettings, registrationDeadline: room.registrationDeadline,
       raceFormat: room.raceFormat, countdownSeconds: room.countdownSeconds, activeRaceFormat: room.race?.format,
+      startLineAngle: room.startLineAngle, startLineAngleMode: room.startLineAngleMode, activeStartLineAngle: room.race?.startLineAngle,
     });
   }
 }
@@ -108,7 +109,7 @@ function snapshot(race) {
 function sendFrames(room, socket, from) {
   send(socket, {
     type: 'frames', raceId: room.raceId, from, windSeed: room.race.windSeed, windField: room.race.windDescriptor,
-    mark: room.race.markApproach.left, names: room.names,
+    startLineAngle: room.race.startLineAngle, mark: room.race.markApproach.left, names: room.names,
     frames: room.frames.slice(from),
   });
 }
@@ -160,7 +161,7 @@ function joinRoom(socket, message) {
   let room = rooms.get(code);
   if (message.type === 'create') {
     if (rooms.size >= 50) return send(socket, {type: 'error', message: '現在ルームが満室です。'});
-    let windSettings, boatSettings, raceFormat, countdownSeconds;
+    let windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode;
     try { windSettings = validateWindSettings(message.windSettings ?? defaultWindSettings); }
     catch { return send(socket, {type: 'error', message: '風の設定が範囲外です。'}); }
     try { boatSettings = validateBoatSettings(message.boatSettings); }
@@ -173,7 +174,11 @@ function joinRoom(socket, message) {
     do {
       newCode = randomBytes(4).toString('hex').toUpperCase();
     } while (rooms.has(newCode));
-    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, countdownSeconds, registrationDeadline: Date.now() + registrationMs};
+    try { startLineAngle = validateStartLineAngle(message.startLineAngle); }
+    catch { return send(socket, {type: 'error', message: 'スタートラインの角度が範囲外です。'}); }
+    try { startLineAngleMode = validateStartLineAngleMode(message.startLineAngleMode); }
+    catch { return send(socket, {type: 'error', message: 'スタートラインの角度の設定方法を選択してください。'}); }
+    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, registrationDeadline: Date.now() + registrationMs};
     rooms.set(newCode, room);
   }
   if (!room) return send(socket, {type: 'error', message: 'ルームが見つかりません。'});
@@ -219,7 +224,7 @@ function startRace(room, staging = false) {
   }
   race.boats.forEach((boat, slot) => { boat.human = Boolean(room.seats[slot]); });
   if (!prepared) race.randomizeStartPositions();
-  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings, format: room.raceFormat, countdownSeconds: room.countdownSeconds});
+  race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings, format: room.raceFormat, countdownSeconds: room.countdownSeconds, startLineAngle: room.startLineAngle, startLineAngleMode: room.startLineAngleMode});
   if (course) Object.assign(race.markApproach, course);
   room.phase = staging ? 'staging' : 'countdown';
   room.startAt = staging ? null : Date.now() + race.countdownSeconds * 1000;
@@ -273,7 +278,17 @@ sockets.on('connection', socket => {
         try { countdownSeconds = validateCountdownSeconds(message.countdownSeconds); }
         catch { return send(socket, {type: 'windSettingsError', message: 'カウントダウン時間が範囲外です。'}); }
       }
-      Object.assign(room, {windSettings, boatSettings, raceFormat, countdownSeconds});
+      let startLineAngle = room.startLineAngle;
+      if (message.startLineAngle !== undefined) {
+        try { startLineAngle = validateStartLineAngle(message.startLineAngle); }
+        catch { return send(socket, {type: 'windSettingsError', message: 'スタートラインの角度が範囲外です。'}); }
+      }
+      let startLineAngleMode = room.startLineAngleMode;
+      if (message.startLineAngleMode !== undefined) {
+        try { startLineAngleMode = validateStartLineAngleMode(message.startLineAngleMode); }
+        catch { return send(socket, {type: 'windSettingsError', message: 'スタートラインの角度の設定方法を選択してください。'}); }
+      }
+      Object.assign(room, {windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode});
       publishRoom(room);
     } else if (message.type === 'maneuver' && ['countdown','racing'].includes(room.phase) && message.raceId === room.raceId) {
       room.race.maneuver(room.race.boats[player.slot]);

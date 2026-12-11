@@ -52,8 +52,9 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 .wind-setting input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,#176ad1 var(--range-fill,50%),#dbe6f1 var(--range-fill,50%))}
 .wind-setting input[type=range]::-moz-range-progress{background:transparent}
 .wind-setting input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#176ad1}
-.wind-settings-view{max-width:680px;margin-inline:auto;padding:20px;background:#fff;border:1px solid var(--line);border-radius:14px}.wind-settings-view h2{margin:0 0 12px;font-size:22px}.wind-settings-view fieldset{border:0;padding:0;margin:0;min-width:0}.wind-presets,.wind-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.wind-presets [aria-pressed=true]{background:#e0efff;border-color:#176ad1}.wind-setting{margin:22px 0}.wind-setting label{display:block;font-weight:700}.wind-setting input{display:block;width:100%;min-height:32px;accent-color:#176ad1;cursor:pointer}.wind-setting p,.wind-settings-view>p{font-size:13px;line-height:1.7;color:var(--muted);margin:4px 0}.wind-settings-view button:disabled{opacity:.45;cursor:default;transform:none}.wind-setting output{font-variant-numeric:tabular-nums}.wind-settings-tabs{display:flex;gap:0;margin:16px 0 0;border-bottom:1px solid #176ad1}.wind-settings-tab{appearance:none;flex:1;margin:0 0 -1px;padding:14px 12px;border:1px solid #cbdbe8;border-bottom:1px solid #176ad1;border-radius:10px 10px 0 0;background:#edf3f8;color:#617b91;font:inherit;font-weight:700;cursor:pointer}.wind-settings-tab+ .wind-settings-tab{margin-left:4px}.wind-settings-tab[aria-selected=true]{background:#fff;color:#176ad1;border-color:#176ad1;border-bottom-color:#fff;position:relative;z-index:1}.wind-settings-tab:hover{color:#176ad1}.wind-settings-view [role=tabpanel]{padding:18px 14px;border:1px solid #176ad1;border-top:0;border-radius:0 0 10px 10px}.wind-settings-tabs [role=tab]:focus-visible{outline:2px solid #176ad1;outline-offset:3px}
+.wind-settings-view{max-width:680px;margin-inline:auto;padding:20px;background:#fff;border:1px solid var(--line);border-radius:14px}.wind-settings-view h2{margin:0 0 12px;font-size:22px}.wind-settings-view fieldset{border:0;padding:0;margin:0;min-width:0}.wind-presets,.wind-settings-actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.wind-presets [aria-pressed=true]{background:#e0efff;border-color:#176ad1}.wind-setting{margin:22px 0}.wind-setting label{display:block;font-weight:700}.wind-setting input{display:block;width:100%;min-height:32px;accent-color:#176ad1;cursor:pointer}.wind-setting p,.wind-settings-view>p,.wind-settings-view .setting-help{font-size:13px;line-height:1.7;color:var(--muted);margin:4px 0}.wind-settings-view button:disabled{opacity:.45;cursor:default;transform:none}.wind-setting output{font-variant-numeric:tabular-nums}.wind-settings-tabs{display:flex;gap:0;margin:16px 0 0;border-bottom:1px solid #176ad1}.wind-settings-tab{appearance:none;flex:1;margin:0 0 -1px;padding:14px 12px;border:1px solid #cbdbe8;border-bottom:1px solid #176ad1;border-radius:10px 10px 0 0;background:#edf3f8;color:#617b91;font:inherit;font-weight:700;cursor:pointer}.wind-settings-tab+ .wind-settings-tab{margin-left:4px}.wind-settings-tab[aria-selected=true]{background:#fff;color:#176ad1;border-color:#176ad1;border-bottom-color:#fff;position:relative;z-index:1}.wind-settings-tab:hover{color:#176ad1}.wind-settings-view [role=tabpanel]{padding:18px 14px;border:1px solid #176ad1;border-top:0;border-radius:0 0 10px 10px}.wind-settings-tabs [role=tab]:focus-visible{outline:2px solid #176ad1;outline-offset:3px}
 @media(max-width:600px){.home{margin:28px auto}.mode-options{gap:14px}}
+.start-line-angle-options{min-width:0;margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:8px}.start-line-angle-options legend{font-weight:700}.start-line-angle-choice{display:flex;align-items:center;gap:8px;font-weight:700}.start-line-angle-options .wind-setting{margin:8px 0 16px}.start-line-angle-options input:disabled{cursor:default;opacity:.5}
 .race-format-options{display:grid;gap:14px}.race-format-options label{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 8px;cursor:pointer}.race-format-options small{grid-column:2;color:var(--muted);line-height:1.6}
 @media(max-width:500px){.wind-settings-tabs .wind-settings-tab{padding:10px 3px;font-size:clamp(10px,3vw,13px)}}
 .results-view{padding:20px;background:#fff;border:1px solid var(--line);border-radius:14px}.results-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.results-toolbar h2{margin:0 auto 0 0}.results-view p{font-size:13px;line-height:1.8;color:var(--muted)}.results-scroll{overflow-x:auto;margin-top:16px}.results-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}.results-table caption{text-align:left;padding-bottom:10px;font-weight:700}.results-table th,.results-table td{padding:12px;text-align:center;border-bottom:1px solid var(--line)}.results-table th:nth-child(2),.results-table td:nth-child(2){text-align:center}.results-table td.excluded{color:var(--muted);text-decoration:line-through}.results-table td.net{font-weight:800;color:var(--aqua)}.results-link{width:100%;min-height:44px}.results-toolbar button:disabled{opacity:.45;cursor:default}
@@ -144,6 +145,14 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <section id="windRacePanel" role="tabpanel" aria-labelledby="windRaceTab" tabindex="0">
 <div class="wind-setting"><label for="racePlaybackRate">レースの再生速度（CPU対戦・自動レース）</label><input id="racePlaybackRate" type="range" min="1" max="4" step="0.5" value="1" style="--range-fill:0%"><output id="racePlaybackRateValue" for="racePlaybackRate">1倍</output></div>
 <div class="wind-setting"><label for="countdownSeconds">カウントダウン時間</label><input id="countdownSeconds" type="range" min="5" max="30" step="5" value="15" style="--range-fill:40%"><output id="countdownSecondsValue" for="countdownSeconds">15秒</output></div>
+<fieldset class="start-line-angle-options" id="startLineAngleOptions">
+<legend>スタートラインの角度</legend>
+<label class="start-line-angle-choice"><input type="radio" name="startLineAngleMode" value="manual" checked>角度を指定</label>
+<div class="wind-setting"><label for="startLineAngle">角度</label><input id="startLineAngle" type="range" min="-15" max="15" step="1" value="0" style="--range-fill:50%" aria-describedby="startLineAngleHelp"><output id="startLineAngleValue" for="startLineAngle">0°</output></div>
+<label class="start-line-angle-choice"><input type="radio" name="startLineAngleMode" value="random" aria-describedby="startLineRandomHelp">ランダム</label>
+<p class="setting-help" id="startLineRandomHelp">レース開始ごとに−15°〜−5°、＋5°〜＋15°から1°刻みで選びます。</p>
+<p class="setting-help" id="startLineAngleHelp">＋で右端が上がり、−で左端が上がります。フィニッシュとレースBの周回にも適用します。</p>
+</fieldset>
 <fieldset class="race-format-options" id="raceFormatOptions" aria-label="レース形式">
 <label><input type="radio" name="raceFormat" value="A" checked><strong>レースA</strong><small>上マークを1回まわってフィニッシュ</small></label>
 <label><input type="radio" name="raceFormat" value="B"><strong>レースB</strong><small>上マーク、下マーク、上マークの順に回ってフィニッシュ</small></label>
@@ -177,7 +186,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 const {createRace,onlineCourse,startLineY,startLineLeft,startLineRight,gridSize,gridMeters,
   hullOutline,boatDotRadius,hullStrokeWidth,markRadius,markStrokeWidth,defaultCountdownSeconds,validateCountdownSeconds,prestartZoom,prestartBoatScale,
   defaultWindSettings,windPresets,validateWindSettings,vectorWindParameters,defaultVectorWind,validateVectorWind,
-  boatParameters,defaultBoatSettings,validateBoatSettings,validateRaceFormat,cpuProfiles,automaticYellowProfile,limit}=CourseRace;
+  boatParameters,defaultBoatSettings,validateBoatSettings,validateRaceFormat,validateStartLineAngle,validateStartLineAngleMode,startLineGeometry,cpuProfiles,automaticYellowProfile,limit}=CourseRace;
 const canvas=document.getElementById('course'),ctx=canvas.getContext('2d');
 const race=createRace({cpuProfiles:true});
 const {boats,markApproach,raceEnded}=race;
@@ -202,6 +211,14 @@ try{
   const savedCountdown=localStorage.getItem(countdownStorageKey);
   if(savedCountdown!==null)pendingCountdownSeconds=validateCountdownSeconds(Number(savedCountdown));
 }catch{}
+const startLineAngleStorageKey='course-race-start-line-angle';
+const startLineAngleModeStorageKey='course-race-start-line-angle-mode';
+let pendingStartLineAngle=0,pendingStartLineAngleMode='manual',startLineAngleDirty=false;
+try{
+ const savedAngle=localStorage.getItem(startLineAngleStorageKey);
+ if(savedAngle!==null)pendingStartLineAngle=validateStartLineAngle(Number(savedAngle));
+}catch{}
+try{pendingStartLineAngleMode=validateStartLineAngleMode(localStorage.getItem(startLineAngleModeStorageKey)??undefined);}catch{}
 function displayedRaceFormat(){
   if(!online)return race.format;
   return online.phase==='staging'?online.raceFormat:online.activeRaceFormat;
@@ -270,16 +287,17 @@ const p=limit(progress,0,1);
 return p*p*(3-2*p);
 }
 function frameCourse(width,height,now){
+const line=startLineGeometry(race.startLineAngle,height/width);
 const prestart=countingDown||online?.phase==='countdown'&&online.hasFrame&&race.windTime<0;
 if(!replaying&&prestart){
   if(!view.prestart)windRenderer.reset();
   const padding=24,topPadding=72;
   const boatScale=(startLineRight-startLineLeft)*width/200;
   const boatPadding=18*boatScale;
-  const left=Math.min(startLineLeft*width-markRadius,...boats.map(boat=>boat.x*width-boatPadding));
-  const right=Math.max(startLineRight*width+markRadius,...boats.map(boat=>boat.x*width+boatPadding));
-  const top=Math.min(startLineY*height-markRadius,...boats.map(boat=>boat.y*height-boatPadding));
-  const bottom=Math.max(startLineY*height+markRadius,...boats.map(boat=>boat.y*height+boatPadding));
+  const left=Math.min(line.left.x*width-markRadius,...boats.map(boat=>boat.x*width-boatPadding));
+  const right=Math.max(line.right.x*width+markRadius,...boats.map(boat=>boat.x*width+boatPadding));
+  const top=Math.min(line.left.y*height-markRadius,line.right.y*height-markRadius,...boats.map(boat=>boat.y*height-boatPadding));
+  const bottom=Math.max(line.left.y*height+markRadius,line.right.y*height+markRadius,...boats.map(boat=>boat.y*height+boatPadding));
   const zoom=Math.min(Math.max(1,width-2*padding)/(right-left),Math.max(1,height-topPadding-padding)/(bottom-top));
   Object.assign(view,{prestart:true,zoom,x:(width-(left+right)*zoom)/2,y:(height+topPadding-padding-(top+bottom)*zoom)/2});
   return;
@@ -314,8 +332,8 @@ bottom+=Math.max(0,targetBottom-bottom)*weight;
 if(markWeight>0){
 includeTarget(markX-markRadius,markY-markRadius,markX+markRadius,markY+markRadius,markWeight);
 }
-includeTarget(Math.min(startLineLeft*width-8,(width-64)/2),startLineY*height-8,
-  Math.max(startLineRight*width+8,(width+64)/2),startLineY*height+24,view.finishReveal);
+includeTarget(Math.min(line.left.x*width-8,(width-64)/2),Math.min(line.left.y,line.right.y)*height-8,
+  Math.max(line.right.x*width+8,(width+64)/2),Math.max(line.left.y,line.right.y)*height+24,view.finishReveal);
 
 const padding=10;
 const maxZoom=Math.min(1.5,(width-2*padding)/(right-left),(height-2*padding)/(bottom-top));
@@ -394,20 +412,20 @@ ctx.strokeStyle='#dce0e5';ctx.lineWidth=1;ctx.setLineDash([]);
 for(let gridY=Math.floor(mapTop/gridSize)*gridSize;gridY<=mapBottom;gridY+=gridSize){ctx.beginPath();ctx.moveTo(mapLeft,gridY);ctx.lineTo(mapRight,gridY);ctx.stroke();}
 for(let gridX=Math.floor(mapLeft/gridSize)*gridSize;gridX<=mapRight;gridX+=gridSize){ctx.beginPath();ctx.moveTo(gridX,mapTop);ctx.lineTo(gridX,mapBottom);ctx.stroke();}
 // course and start line
-const left=w*startLineLeft,right=w*startLineRight,top=h*markApproach.y,bottom=h*startLineY,mark=w*markApproach.left;
-const startBoatLength=(right-left)/10;
+const line=startLineGeometry(race.startLineAngle,h/w);
+const left=w*line.left.x,right=w*line.right.x,leftY=h*line.left.y,rightY=h*line.right.y,top=h*markApproach.y,bottom=h*startLineY,mark=w*markApproach.left;
+const startBoatLength=(startLineRight-startLineLeft)*w/10;
 const startBuoyStroke=view.prestart?startBoatLength/30:markStrokeWidth;
 const startBuoyRadius=view.prestart?(startBoatLength*2/3-startBuoyStroke)/2:markRadius;
-ctx.strokeStyle='#ec4899';ctx.lineWidth=view.prestart?startBoatLength/10:2;ctx.beginPath();ctx.moveTo(left,bottom);ctx.lineTo(right,bottom);ctx.stroke();
+ctx.strokeStyle='#ec4899';ctx.lineWidth=view.prestart?startBoatLength/10:2;ctx.beginPath();ctx.moveTo(left,leftY);ctx.lineTo(right,rightY);ctx.stroke();
 ctx.fillStyle='#ec4899';ctx.strokeStyle='#000000';ctx.lineWidth=markStrokeWidth;
-for(const [x,y] of [[mark,top],[left,bottom],[right,bottom]]){
+for(const [x,y,startBuoy] of [[mark,top,false],[left,leftY,true],[right,rightY,true]]){
   ctx.beginPath();
-  const startBuoy=y===bottom;
   ctx.lineWidth=startBuoy?startBuoyStroke:markStrokeWidth;
   ctx.arc(x,y,startBuoy?startBuoyRadius:markRadius,0,Math.PI*2);
   ctx.fill();ctx.stroke();
 }
-ctx.fillStyle='#41658a';ctx.font='9px Manrope';ctx.textAlign='center';ctx.fillText('START / FINISH',w*.5,bottom+19);
+ctx.save();ctx.translate(w*.5,bottom);ctx.rotate(-race.startLineAngle*Math.PI/180);ctx.fillStyle='#41658a';ctx.font='9px Manrope';ctx.textAlign='center';ctx.fillText('START / FINISH',0,19);ctx.restore();
 // The hull artwork already points north. Rotate it from north to the
 // close-hauled bearing: wind-from minus 55° on starboard, plus 55° on port.
 ctx.save();ctx.setLineDash([3,5]);ctx.lineWidth=1.5;
@@ -454,7 +472,7 @@ if(online){
   ctx.strokeStyle='#ffffff';ctx.lineWidth=3;
   ctx.strokeText(boatLabel(boat),0,19);ctx.fillText(boatLabel(boat),0,19);
 }
-if(boat.human){
+if(boat.human&&!view.prestart){
   ctx.strokeStyle=boat.color+'66';ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.stroke();
 }
 ctx.restore();
@@ -549,7 +567,7 @@ function prepareLocalRace(){
   localSimulationTime=0;localStep=0;
   raceFrames=[];finishPlace=null;finished=false;countingDown=false;resetView();
   if(canvas.clientWidth&&canvas.clientHeight)Object.assign(soloCourse,{width:canvas.clientWidth,height:canvas.clientHeight});
-  race.prepare(localAspect(),{windSettings:pendingWindSettings,boatSettings:pendingBoatSettings,format:pendingRaceFormat,countdownSeconds:pendingCountdownSeconds,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
+  race.prepare(localAspect(),{windSettings:pendingWindSettings,boatSettings:pendingBoatSettings,format:pendingRaceFormat,countdownSeconds:pendingCountdownSeconds,startLineAngle:pendingStartLineAngle,startLineAngleMode:pendingStartLineAngleMode,width:soloCourse.width,height:soloCourse.height});syncLocalRace();
 }
 function startRace(watch=false){
 if(running||countingDown)return;
@@ -736,6 +754,14 @@ function updateCountdownControl(){
   input.setAttribute('aria-valuetext',seconds+'秒');
   $('countdownSecondsValue').textContent=seconds+'秒';
 }
+function updateStartLineAngleControl(){
+ const input=$('startLineAngle'),angle=input.valueAsNumber;
+ const label=(angle>0?'+':'')+angle+'°';
+ input.style.setProperty('--range-fill',100*(angle+15)/30+'%');
+ input.setAttribute('aria-valuetext',label);
+ $('startLineAngleValue').textContent=label;
+ $('startLineAngle').disabled=!canEditWindSettings()||$('startLineAngleOptions').querySelector('input:checked').value==='random';
+}
 function renderWindSettings(){
   updatePlaybackRateControl();
   $('racePlaybackRate').disabled=Boolean(online);
@@ -744,6 +770,12 @@ function renderWindSettings(){
   $('countdownSeconds').disabled=!editable;
   if(!countdownDirty||!editable)$('countdownSeconds').value=online?.countdownSeconds??pendingCountdownSeconds;
   updateCountdownControl();
+  if(!startLineAngleDirty||!editable)$('startLineAngle').value=online?.startLineAngle??pendingStartLineAngle;
+  for(const input of $('startLineAngleOptions').querySelectorAll('input[type=radio]')){
+   input.disabled=!editable;
+   if(!startLineAngleDirty||!editable)input.checked=input.value===(online?.startLineAngleMode??pendingStartLineAngleMode);
+  }
+  updateStartLineAngleControl();
   for(const input of $('raceFormatOptions').querySelectorAll('input')){
     input.disabled=!editable;
     if(!raceFormatDirty||!editable)input.checked=input.value===(online?.raceFormat??pendingRaceFormat);
@@ -876,7 +908,7 @@ $('resetResults').addEventListener('click',()=>{
   else{soloSeries=RaceScoring.createSeries();saveSoloSeries();renderResults();}
 });
 $('showWindSettings').addEventListener('click',()=>{
-  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;selectWindSettingsTab('Race');showMode(playMode);$('windSettingsTitle').focus();
+  windSettingsOpen=true;resultsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;startLineAngleDirty=false;selectWindSettingsTab('Race');showMode(playMode);$('windSettingsTitle').focus();
 });
 const profileDescriptions=[
   '小さなヘダーにも敏感に反応し、風向変化を捉えてこまめにタックします。',
@@ -939,7 +971,7 @@ const windHelpDescriptions={
  timeScale:'風の分布自体が変化する時間の目安です。大きくするとゆっくり変化します。風下への移流による変化は別に加わります。',
  meanDirection:'風が吹いてくる方向の基準です。0度は北、正の値は東寄り、負の値は西寄りです。',
  count:'海面に表示する粒子の数です。多いほど流れが見やすくなりますが、描画負荷が増えます。艇の帆走計算には影響しません。',
- trailSeconds:'粒子の軌跡が薄くなるまでの時間の目安です。単位は秒で、大きくすると長い軌跡が残ります。指定秒数で一斉に消える方式ではありません。',
+ trailSeconds:'粒子の軌跡が徐々に薄くなり、完全に消えるまでの時間です。単位は秒で、大きくすると長い軌跡が残ります。',
  opacity:'粒子の描画の不透明度です。0で非表示、1で最も濃く表示します。軌跡が重なった場所は濃く見えることがあります。',
  speedMultiplier:'粒子が移動する速さの表示倍率です。風の流れを見やすくするための値で、実際の風速や艇速は変わりません。',
  weakColor:'風が弱い場所の背景色です。強風域の色との間を滑らかに補間します。任意の色を選択できます。',
@@ -1028,16 +1060,22 @@ for(const button of document.querySelectorAll('[data-wind-preset]'))button.addEv
   if(!canEditWindSettings())return;
   windSettingsDirty=true;setWindControls({vector:vectorPreset(button.dataset.windPreset)});
 });
+$('startLineAngleOptions').addEventListener('change',()=>{startLineAngleDirty=true;updateStartLineAngleControl();});
+$('startLineAngle').addEventListener('input',()=>{startLineAngleDirty=true;updateStartLineAngleControl();});
 $('countdownSeconds').addEventListener('input',()=>{countdownDirty=true;updateCountdownControl();});
 $('raceFormatOptions').addEventListener('change',()=>{raceFormatDirty=true;});
 $('windSettingsBack').addEventListener('click',()=>{
   try{localStorage.setItem(displayStorageKey,JSON.stringify(displaySettings));}catch{}
-  const save=canEditWindSettings()&&(windSettingsDirty||boatSettingsDirty||raceFormatDirty||countdownDirty);
+  const save=canEditWindSettings()&&(windSettingsDirty||boatSettingsDirty||raceFormatDirty||countdownDirty||startLineAngleDirty);
   if(save){
-    let wind=online?.windSettings??pendingWindSettings,boat,raceFormat,countdown;
+    let wind=online?.windSettings??pendingWindSettings,boat,raceFormat,countdown,startLineAngle,startLineAngleMode;
     try{
       if(windSettingsDirty)wind=readWindControls();
       if(boatSettingsDirty)boat=readBoatControls();
+      if(startLineAngleDirty){
+       startLineAngle=validateStartLineAngle(Number($('startLineAngle').value));
+       startLineAngleMode=validateStartLineAngleMode($('startLineAngleOptions').querySelector('input:checked').value);
+      }
       if(countdownDirty)countdown=validateCountdownSeconds(Number($('countdownSeconds').value));
       if(raceFormatDirty)raceFormat=validateRaceFormat($('raceFormatOptions').querySelector('input:checked').value);
     }catch{$('windSettingsNotice').textContent='設定が範囲外です。';return;}
@@ -1045,17 +1083,19 @@ $('windSettingsBack').addEventListener('click',()=>{
     if(boatSettingsDirty)pendingBoatSettings=boat;
     if(raceFormatDirty)pendingRaceFormat=raceFormat;
     if(countdownDirty)pendingCountdownSeconds=countdown;
+    if(startLineAngleDirty){pendingStartLineAngle=startLineAngle;pendingStartLineAngleMode=startLineAngleMode;}
     windStorageError=false;
     try{
       if(windSettingsDirty)localStorage.setItem(windStorageKey,JSON.stringify(wind));
       if(boatSettingsDirty)localStorage.setItem(boatStorageKey,JSON.stringify(boat));
       if(raceFormatDirty)localStorage.setItem(raceFormatStorageKey,raceFormat);
       if(countdownDirty)localStorage.setItem(countdownStorageKey,countdown);
+      if(startLineAngleDirty){localStorage.setItem(startLineAngleStorageKey,startLineAngle);localStorage.setItem(startLineAngleModeStorageKey,startLineAngleMode);}
     }catch{windStorageError=true;}
-    if(online)roomClient.setWindSettings(wind,boat,raceFormat,countdown);
+    if(online)roomClient.setWindSettings(wind,boat,raceFormat,countdown,startLineAngle,startLineAngleMode);
     toast(windStorageError?'ブラウザーに保存できません。このタブでは次のレースから反映します。':'設定を保存しました。次のレースから反映します。');
   }
-  windSettingsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;showMode(playMode);$('showWindSettings').focus();
+  windSettingsOpen=false;windSettingsDirty=false;boatSettingsDirty=false;raceFormatDirty=false;countdownDirty=false;startLineAngleDirty=false;showMode(playMode);$('showWindSettings').focus();
 });
 
 function showMode(mode,focus=false){
@@ -1099,6 +1139,8 @@ const roomClient=setupOnline({
   getBoatSettings:()=>pendingBoatSettings,
   getRaceFormat:()=>pendingRaceFormat,
   getCountdownSeconds:()=>pendingCountdownSeconds,
+  getStartLineAngle:()=>pendingStartLineAngle,
+  getStartLineAngleMode:()=>pendingStartLineAngleMode,
   onWindSettingsError(message){$('windSettingsNotice').textContent=message;toast(message);},
   onRoom(room,initial){
     const newRace=initial||room.raceId!==online.raceId;
@@ -1116,6 +1158,7 @@ const roomClient=setupOnline({
     }
     const hasFrame=!newRace&&online.hasFrame;
     online={...room,hasFrame,connected:true};
+    race.setStartLineAngle(room.phase==='staging'&&room.startLineAngleMode!=='random'?room.startLineAngle:room.activeStartLineAngle??room.startLineAngle);
     spectating=room.phase==='results'&&room.inRace===false;
     boats.forEach((boat,index)=>{boat.human=!spectating&&index===room.slot;});
     if(initial){
@@ -1132,6 +1175,7 @@ const roomClient=setupOnline({
   onFrames(message){
     if(!online||message.raceId!==online.raceId||replaying) return;
     if(message.windField)race.setWindDescriptor(message.windField);
+    race.setStartLineAngle(message.startLineAngle);
     if(message.from===0){
       raceFrames=[];
       for(const boat of boats) boat.trail=[];

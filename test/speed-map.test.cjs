@@ -30,10 +30,10 @@ test('初期値の100粒子は風下へ風速と描画倍率に従って進み�
  const {view,race,args,output,canvases}=setup();view.render(output,race,args);
  const trail=canvases[1].context;assert.equal(view.stats.particles,100);assert.equal(trail.lines.length,100);
  const [from,to]=trail.lines[0];assert.equal(to[0],from[0]);assert.ok(Math.abs(to[1]-from[1]-1.8)<1e-5);
- assert.ok(trail.fills.some(fill=>fill.mode==='destination-out'));
+ assert.equal(view.stats.trailSegments,100);
  const samples=view.stats.fieldSamples;view.render(output,race,{...args,time:.05,dt:.05});assert.equal(view.stats.fieldSamples,samples);
  view.render(output,race,{...args,time:.1});assert.equal(view.stats.fieldSamples-samples,65*65);
- const oldLines=trail.lines.length;view.render(output,race,{...args,time:.1,animate:false});assert.equal(trail.lines.length,oldLines);
+ const oldSegments=view.stats.trailSegments;view.render(output,race,{...args,time:.1,animate:false});assert.equal(view.stats.trailSegments,oldSegments);
 });
 test('粒子は寿命・画面外で再生成され、再生位置変更で過去の軌跡を破棄する',()=>{
  const s=setup();s.view.configure({...renderer.defaults,count:50,speedMultiplier:5});
@@ -74,4 +74,38 @@ test('スタート前の粒子は太さだけ2倍になり、開始後は通常�
  view.render(output,race,{...args,time:.1,particleScale:2});
  assert.equal(canvases[1].context.lineWidth,normal*2);assert.equal(view.stats.particles,count);
  view.render(output,race,{...args,time:.2});assert.equal(canvases[1].context.lineWidth,normal);
+});
+
+
+test('古い軌跡は設定秒数で消え、微細な残像を蓄積しない',()=>{
+ for(const seconds of [1,3,10]){
+  const s=setup();s.view.configure({...renderer.defaults,trailSeconds:seconds});
+  s.view.render(s.output,s.race,s.args);
+  assert.equal(s.view.stats.trailSegments,100);
+  // New particles immediately exit the viewport; only the old history can draw.
+  s.race.windAt=()=>({vx:100000,vy:0,speed:100000});
+  for(let i=1;i<=seconds*10+5;i++)s.view.render(s.output,s.race,{...s.args,time:i*.1});
+  assert.equal(s.view.stats.trailSegments,0);assert.equal(s.view.stats.trailFrames,0);
+ }
+});
+
+test('長時間描画しても軌跡の履歴は有限で、停止中は年齢を進めず再開する',()=>{
+ const s=setup();s.view.configure({...renderer.defaults,trailSeconds:1});
+ for(let i=0;i<200;i++)s.view.render(s.output,s.race,{...s.args,time:i*.1});
+ assert.ok(s.view.stats.trailSegments>0);assert.ok(s.view.stats.trailFrames<=11);
+ const before=s.view.stats.trailSegments;
+ s.view.render(s.output,s.race,{...s.args,time:19.9,animate:false});
+ assert.equal(s.view.stats.trailSegments,before);
+ s.view.render(s.output,s.race,{...s.args,time:20,animate:true});
+ assert.ok(s.view.stats.trailFrames<=11);
+});
+
+test('高フレームレートでも履歴を増やしすぎず、カメラ移動は元の座標から描き直す',()=>{
+ const s=setup();s.view.configure({...renderer.defaults,count:50,trailSeconds:1});
+ for(let i=0;i<60;i++)s.view.render(s.output,s.race,{...s.args,time:i/60,dt:1/60});
+ assert.ok(s.view.stats.trailFrames<=11);assert.ok(s.view.stats.trailSegments<=550);
+ const p=setup();p.view.render(p.output,p.race,p.args);
+ p.view.render(p.output,p.race,{...p.args,left:100,top:100,right:740,bottom:580,animate:false});
+ const [from,to]=p.canvases[1].context.lines.at(-1);
+ assert.deepEqual(from,[220,140]);assert.ok(Math.abs(to[1]-141.8)<1e-5);
 });
