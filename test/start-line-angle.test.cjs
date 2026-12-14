@@ -218,3 +218,30 @@ test('A・Bのブイ外側の制限線は各ブイから水平に延び、最初
   assert.ok(boat.started);assert.ok(boat.x>line.left.x&&boat.x<line.right.x);
  }
 });
+
+test('戦略モードはドラッグと前進で艇をスタートラインの縁まで寄せられる',()=>{
+ const width=640,height=480,scale=.11*width/200;
+ for(const format of ['A','B'])for(const angle of [-15,0,15])for(const side of [-1,1]){
+  const race=createRace({seed:42,prestartWindDrift:false});
+  const [boat,...others]=race.boats;
+  others.forEach(other=>{other.absent=true;});
+  race.prepare(height/width,{format,startLineAngle:angle,
+   windSettings:{amplitude:0,period:20,irregularity:0,vector:{directionVariation:0,ouSigma:0,speedVariation:0}}});
+  boat.side=side;
+  race.advanceCountdown(.05);
+  const line=race.startLine;
+  function checkClearance(){
+   const theta=boat.heading+angle*Math.PI/180;
+   const center=(boat.x-.5)*width*line.sin+(boat.y-.87)*height*line.cos;
+   const edge=Math.min(...artwork(side).map(([x,y])=>x*Math.sin(theta)+y*Math.cos(theta)));
+   // The painted hull may touch the painted line, allowing for sail sampling error.
+   near(center+(edge-.6)*scale,scale,2e-5);
+  }
+  assert.equal(race.placePrestartBoat(boat,.5,.7),true);
+  checkClearance();
+  boat.y+=.0003;
+  assert.equal(race.prestart(boat,'upwind'),true);
+  race.advanceCountdown(.3);
+  checkClearance();
+ }
+});

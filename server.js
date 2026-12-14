@@ -19,6 +19,7 @@ const assets = new Map([
   ['/images/icon.png', ['images/icon.png', 'image/png']],
   ['/images/cpu.png', ['images/cpu.png', 'image/png']],
   ['/images/online.png', ['images/online.png', 'image/png']],
+  ['/images/strategy.png', ['images/strategy.png', 'image/png']],
 ]);
 const rooms = new Map();
 const seatCount = 5;
@@ -82,7 +83,7 @@ function publishRoom(room) {
   }));
   for (const [player] of members(room)) {
     send(player.socket, {
-      type: 'room', code: room.code, slot: player.slot, phase: room.phase,
+      type: 'room', code: room.code, slot: player.slot, phase: room.phase, mode: room.mode,
       players, raceId: room.raceId, inRace: player.raceId === room.raceId, countdownMs: Math.max(0, (room.startAt ?? 0) - Date.now()),
       series: room.series, windSettings: room.windSettings, boatSettings: room.boatSettings, registrationDeadline: room.registrationDeadline,
       raceFormat: room.raceFormat, countdownSeconds: room.countdownSeconds, activeRaceFormat: room.race?.format,
@@ -100,7 +101,7 @@ function snapshot(race) {
       pumpsLeft: boat.pumpsLeft, pumpRemaining: boat.pumpRemaining,
       displayHeading: boat.displayHeading, leg: boat.leg, lap: boat.lap, turning: boat.turning,
       markRoute: Boolean(boat.markRoute), markAssist: boat.markAssist, startAssist: boat.startAssist, autoTackUntil: boat.autoTackUntil, autoJibeUntil: boat.autoJibeUntil, finishAssist: boat.finishAssist,
-      starboardCall: boat.starboardCall,
+      starboardCall: boat.starboardCall, absent: Boolean(boat.absent),
       finishAt: boat.finishAt, temporaryHelm: boat.temporaryHelm && !race.raceEnded(boat),
       finishedUnderTemporaryHelm: boat.finishedUnderTemporaryHelm, retiredAt: boat.retiredAt, dnf: boat.dnf, missedFinish: boat.missedFinish, retired: boat.retired,
     })),
@@ -118,6 +119,10 @@ function sendFrames(room, socket, from, includeCurrent = false) {
 
 function removePlayer(room, player) {
   room.seats[player.slot] = null;
+  if (room.mode === 'strategy' && room.phase === 'staging') {
+    room.race.boats[player.slot].absent = true;
+    room.frames = [snapshot(room.race)];
+  }
   if (room.host === player.slot) {
     const remaining = members(room);
     room.host = (remaining.find(([member]) => member.socket) ?? remaining[0])?.[1];
@@ -178,6 +183,8 @@ function joinRoom(socket, message) {
 
   let room = rooms.get(code);
   if (message.type === 'create') {
+    const mode = message.mode ?? 'online';
+    if (mode !== 'online' && mode !== 'strategy') return send(socket, {type: 'error', message: '対戦モードを選択してください。'});
     if (rooms.size >= 50) return send(socket, {type: 'error', message: '現在ルームが満室です。'});
     let windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, upperMark;
     try { windSettings = validateWindSettings(message.windSettings ?? defaultWindSettings); }
@@ -198,7 +205,7 @@ function joinRoom(socket, message) {
     catch { return send(socket, {type: 'error', message: 'スタートラインの角度の設定方法を選択してください。'}); }
     try { upperMark = validateUpperMark(message.upperMark); }
     catch { return send(socket, {type: 'error', message: '上マークの設定が範囲外です。'}); }
-    room = {code: newCode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, upperMark, registrationDeadline: Date.now() + registrationMs};
+    room = {code: newCode, mode, seats: Array(seatCount).fill(null), host: 0, phase: 'lobby', raceId: 0, series: createSeries(), windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, upperMark, registrationDeadline: Date.now() + registrationMs};
     rooms.set(newCode, room);
   }
   if (!room) return send(socket, {type: 'error', message: 'ルームが見つかりません。'});
@@ -218,7 +225,7 @@ function joinRoom(socket, message) {
 function attach(socket, room, player) {
   socket.room = room;
   socket.player = player;
-  send(socket, {type: 'joined', code: room.code, token: player.token});
+  send(socket, {type: 'joined', code: room.code, token: player.token, mode: room.mode});
   publishRoom(room);
   if (room.race) sendFrames(room, socket, 0, true);
 }
@@ -226,11 +233,11 @@ function attach(socket, room, player) {
 function startRace(room, staging = false, course) {
   const players = members(room);
   const interrupting = staging && ['staging', 'countdown', 'racing'].includes(room.phase);
-  if (!interrupting && (players.length < 2 || players.some(([player]) => !player.socket))) return;
+  if (!interrupting && (players.length < (room.mode === 'strategy' ? 1 : 2) || players.some(([player]) => !player.socket))) return;
 
   const prepared = !staging && room.phase === 'staging';
   if (prepared) course = {markLeft: room.race.markApproach.left, startLineAngle: room.race.startLineAngle};
-  const race = prepared ? room.race : createRace();
+  const race = prepared ? room.race : createRace({prestartWindDrift: room.mode !== 'strategy'});
   room.race = race;
   if (!prepared) room.raceId++;
   room.names = race.boats.map((boat, slot) => room.seats[slot]?.name ?? boat.name);
@@ -242,7 +249,10 @@ function startRace(room, staging = false, course) {
   for (const [player, slot] of players) {
     player.raceId = room.raceId;
   }
-  race.boats.forEach((boat, slot) => { boat.human = Boolean(room.seats[slot]); });
+  race.boats.forEach((boat, slot) => {
+    boat.human = Boolean(room.seats[slot]);
+    boat.absent = room.mode === 'strategy' && !boat.human;
+  });
   if (!prepared) race.randomizeStartPositions();
   race.prepare(onlineCourse.height / onlineCourse.width, {windSettings: room.windSettings, boatSettings: room.boatSettings, format: room.raceFormat, countdownSeconds: room.countdownSeconds, startLineAngle: room.startLineAngle, startLineAngleMode: room.startLineAngleMode, upperMark: room.upperMark, course});
   room.phase = staging ? 'staging' : 'countdown';
@@ -323,6 +333,12 @@ sockets.on('connection', socket => {
       } else publishRoom(room);
     } else if (message.type === 'maneuver' && message.raceId === room.raceId && activeBoat(room, player)) {
       room.race.maneuver(room.race.boats[player.slot]);
+    } else if (message.type === 'placeBoat' && room.mode === 'strategy' && room.phase === 'countdown' &&
+               now < room.startAt && message.raceId === room.raceId && player.raceId === room.raceId &&
+               Number.isInteger(message.slot) && (message.slot === player.slot || room.host === player.slot)) {
+      const target = room.seats[message.slot];
+      const boat = target && activeBoat(room, target);
+      if (boat) room.race.placePrestartBoat(boat, message.x, message.y);
     } else if (message.type === 'prestart' && room.phase === 'countdown' && message.raceId === room.raceId && player.raceId === room.raceId) {
       room.race.prestart(room.race.boats[player.slot],message.mode);
     } else if (message.type === 'pump' && room.phase === 'racing' && message.raceId === room.raceId && player.raceId === room.raceId) {
@@ -399,7 +415,9 @@ setInterval(() => {
       for (const [player] of members(room)) sendFrames(room, player.socket, from);
     }
     if (complete) {
-      recordRace(room.series, room.raceId, room.entrants, race.boats);
+      recordRace(room.series, room.raceId,
+        room.entrants.filter((_, slot) => !race.boats[slot].absent),
+        race.boats.filter(boat => !boat.absent));
       room.phase = 'results';
       publishRoom(room);
     }

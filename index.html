@@ -35,12 +35,13 @@ body{background:linear-gradient(145deg,#ffffff,#edf5ff);color:var(--white)}.logo
 .shell{padding-top:30px}
 .title-row{justify-content:center;align-items:center}
 .home{max-width:840px;margin:48px auto}
-.mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.mode-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .mode-card{display:block;min-width:0;padding:0;border:0;border-radius:16px;overflow:hidden;background:transparent;cursor:pointer;appearance:none;-webkit-appearance:none;box-shadow:none}
 .mode-card img{display:block;width:100%;height:auto;background:transparent}.mode-card:hover{transform:translateY(-2px)}
 .btn.reset-results{background:#fce8e6;border-color:#efc2bd;color:#8a4741}.btn.reset-results:hover{background:#f9d9d5;border-color:#d7a49d}
 button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-offset:4px}
-.play-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.play-header .btn{flex:0 1 140px;min-width:0}
+#course[data-place-boats="true"]{touch-action:none;cursor:grab}#course[data-place-boats="true"]:active{cursor:grabbing}.placement-hint{margin:4px 0 8px;font-size:13px;color:#173b60}
+.mode-title{margin:0 0 12px;font-size:20px;color:#173b60}.play-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.play-header .btn{flex:0 1 140px;min-width:0}
 .boat-profile{padding:16px 0;border-bottom:1px solid var(--line)}.boat-profile h3{margin:0 0 8px;font-size:18px}.boat-profile p{margin:6px 0;line-height:1.8;font-size:14px}.boat-profile dl{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:13px}.boat-profile dl div{display:flex;gap:8px}.boat-profile dd{margin:0;font-weight:700}@media(max-width:500px){.play-header .btn{padding:10px 6px;font-size:12px}}
 .spectator-controls{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;max-width:calc(100% - 152px)}.canvas-wrap .spectator-controls .spectate-btn{position:static}.spectator-rate{position:absolute;top:8px;right:8px;display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #96bce8;border-radius:8px;background:#fffffff0;color:#174c70;font-size:12px}.spectator-rate select{padding:5px;border:1px solid #96bce8;border-radius:5px;background:#fff;color:#174c70;font:inherit}
 .boat-profile h3{display:flex;align-items:center;gap:10px;line-height:1.5}.boat-profile-icon{width:28px;height:34px;flex:none}
@@ -76,11 +77,13 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 <section class="title-row"><div class="race-title"><img src="images/icon.png" alt=""><h2>琉大医学部ボードセイリング部<br>コースレースシミュレータ<span class="app-version" id="appVersion"></span></h2></div></section>
 <section class="home" id="homeView" aria-label="トップページ" tabindex="-1">
 <div class="mode-options">
-<button class="mode-card" id="chooseSolo"><img src="images/cpu.png" alt="CPU対戦" width="1254" height="1254"></button>
-<button class="mode-card" id="chooseOnline"><img src="images/online.png" alt="オンライン対戦" width="1254" height="1254"></button>
+<button class="mode-card" id="chooseSolo"><img src="images/cpu.png" alt="CPU対戦" width="682" height="682"></button>
+<button class="mode-card" id="chooseOnline"><img src="images/online.png" alt="オンライン対戦" width="682" height="682"></button>
+<button class="mode-card" id="chooseStrategy"><img src="images/strategy.png" alt="戦略モード" width="682" height="682"></button>
 </div>
 </section>
 <section id="playView" hidden aria-label="プレー画面" tabindex="-1">
+<h2 class="mode-title" id="strategyTitle" hidden>戦略モード</h2>
 <div class="play-header"><button class="btn" id="backHome">トップへ戻る</button><button class="btn" id="showBoatProfiles" hidden>艇の特徴</button><button class="btn" id="showWindSettings">設定</button></div>
 <section class="online-panel" id="onlinePanel" aria-label="ルーム">
 <h2 id="roomFormTitle" style="font-size:16px;font-weight:800;margin:0 0 12px">ルームの作成</h2>
@@ -118,6 +121,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </div></section>
 <div class="race-actions">
 <div class="race-action-row" id="normalRaceControls"><button class="tackbtn" id="tack">レース開始</button><button class="tackbtn pump-btn" id="pump" hidden disabled>パンピング</button></div>
+<p id="placementHint" class="placement-hint" hidden></p>
 <div class="race-action-row" id="prestartControls" hidden><button class="tackbtn" data-prestart="upwind">上り</button><button class="tackbtn" data-prestart="back">バック</button><button class="tackbtn" id="prestartTack">タック</button></div>
 <button class="tackbtn" id="rematch" hidden style="margin-top:10px">もう一度レース</button>
 </div>
@@ -203,7 +207,8 @@ const editableBoatParameters=Object.entries(boatParameters).filter(([key])=>key!
 const canvas=document.getElementById('course'),ctx=canvas.getContext('2d');
 const race=createRace({cpuProfiles:true});
 const {boats,markApproach,raceEnded}=race;
-const rankedBoats=()=>onlineOrder?onlineOrder.map(slot=>boats[slot]):race.rankedBoats();
+const visibleBoats=()=>boats.filter(boat=>!boat.absent);
+const rankedBoats=()=>onlineOrder?onlineOrder.map(slot=>boats[slot]).filter(boat=>!boat.absent):race.rankedBoats();
 const ownBoat=()=>boats[online?.slot??0];
 const boatLabel=boat=>online?(boat.playerName??boat.name)+(boat.temporaryHelm?'（自動操舵中）':''):boat.human||boat===boats[0]?'YOU':boat.name;
 let online=null,onlineOrder=null,playMode='home';
@@ -296,6 +301,7 @@ replayTrails=boats.map(boat=>boat.trail.slice());replayIndex=0;replayPosition=ra
 applyReplayFrame(raceFrames[0]);updateRaceButton();draw();clearInterval(replayTimer);replayTimer=setInterval(()=>replayFrame(performance.now()),50);
 }
 
+let boatDrag=null;
 const view={zoom:1,x:0,y:0,finishReveal:0,updatedAt:null};
 function resetView(){Object.assign(view,{zoom:1,x:0,y:0,finishReveal:0,updatedAt:null,prestart:false});}
 function cameraEase(progress){
@@ -307,13 +313,15 @@ const line=startLineGeometry(race.startLineAngle,height/width);
 const prestart=countingDown||online?.phase==='countdown'&&online.hasFrame&&race.windTime<0;
 if(!replaying&&prestart){
   if(!view.prestart)windRenderer.reset();
+  // Keep the pointer-to-course transform fixed until the placement is released.
+  if(boatDrag)return;
   const padding=24,topPadding=72;
   const boatScale=(startLineRight-startLineLeft)*width/200;
   const boatPadding=18*boatScale;
-  const left=Math.min(line.left.x*width-markRadius,...boats.map(boat=>boat.x*width-boatPadding));
-  const right=Math.max(line.right.x*width+markRadius,...boats.map(boat=>boat.x*width+boatPadding));
-  const top=Math.min(line.left.y*height-markRadius,line.right.y*height-markRadius,...boats.map(boat=>boat.y*height-boatPadding));
-  const bottom=Math.max(line.left.y*height+markRadius,line.right.y*height+markRadius,...boats.map(boat=>boat.y*height+boatPadding));
+  const left=Math.min(line.left.x*width-markRadius,...visibleBoats().map(boat=>boat.x*width-boatPadding));
+  const right=Math.max(line.right.x*width+markRadius,...visibleBoats().map(boat=>boat.x*width+boatPadding));
+  const top=Math.min(line.left.y*height-markRadius,line.right.y*height-markRadius,...visibleBoats().map(boat=>boat.y*height-boatPadding));
+  const bottom=Math.max(line.left.y*height+markRadius,line.right.y*height+markRadius,...visibleBoats().map(boat=>boat.y*height+boatPadding));
   const zoom=Math.min(Math.max(1,width-2*padding)/(right-left),Math.max(1,height-topPadding-padding)/(bottom-top));
   Object.assign(view,{prestart:true,zoom,x:(width-(left+right)*zoom)/2,y:(height+topPadding-padding-(top+bottom)*zoom)/2});
   return;
@@ -328,16 +336,16 @@ return;
 }
 
 const boatSidePadding=22,boatTopPadding=20,boatBottomPadding=30;
-let left=Math.min(...boats.map(boat=>boat.x*width-boatSidePadding));
-let right=Math.max(...boats.map(boat=>boat.x*width+boatSidePadding));
-let top=Math.min(...boats.map(boat=>boat.y*height-boatTopPadding));
-let bottom=Math.max(...boats.map(boat=>boat.y*height+boatBottomPadding));
+let left=Math.min(...visibleBoats().map(boat=>boat.x*width-boatSidePadding));
+let right=Math.max(...visibleBoats().map(boat=>boat.x*width+boatSidePadding));
+let top=Math.min(...visibleBoats().map(boat=>boat.y*height-boatTopPadding));
+let bottom=Math.max(...visibleBoats().map(boat=>boat.y*height+boatBottomPadding));
 const own=spectating?rankedBoats().at(-1):ownBoat();
 const markX=markApproach.left*width,markY=markApproach.y*height;
 const markDistance=Math.hypot(own.x*width-markX,own.y*height-markY);
 const downwind=own.leg==='downwind';
 // Bring the finish into frame near the mark and ease the mark out after rounding.
-view.finishReveal=Math.max(view.finishReveal,(downwind||spectating&&boats.some(boat=>boat.leg==='downwind'))?1:cameraEase(1-markDistance/(height*.14)));
+view.finishReveal=Math.max(view.finishReveal,(downwind||spectating&&visibleBoats().some(boat=>boat.leg==='downwind'))?1:cameraEase(1-markDistance/(height*.14)));
 const markWeight=downwind?1-cameraEase((own.y-markApproach.y)/.12):1;
 function includeTarget(targetLeft,targetTop,targetRight,targetBottom,weight){
 left+=Math.min(0,targetLeft-left)*weight;
@@ -410,7 +418,8 @@ function visualBoat(boat){
   let pose=boatVisuals.get(boat);
   if(!pose||Math.hypot(boat.x-pose.x,boat.y-pose.y)>.15||!running&&!replaying||replaying&&replayPaused)pose={x:boat.x,y:boat.y,angle,now};
   const blend=1-Math.exp(-Math.max(0,now-pose.now)/(online?80:45));
-  pose.x+=(boat.x-pose.x)*blend;pose.y+=(boat.y-pose.y)*blend;pose.angle+=Math.atan2(Math.sin(angle-pose.angle),Math.cos(angle-pose.angle))*blend;pose.now=now;boatVisuals.set(boat,pose);return pose;
+  pose.x+=(boat.x-pose.x)*blend;pose.y+=(boat.y-pose.y)*blend;pose.angle+=Math.atan2(Math.sin(angle-pose.angle),Math.cos(angle-pose.angle))*blend;pose.now=now;boatVisuals.set(boat,pose);
+  return boatDrag?.boat===boat?{...pose,...boatDrag.position}:pose;
 }
 function draw(){const paintNow=performance.now();if((running||countingDown||online?.phase==='countdown'||replaying&&!replayPaused)&&paintNow-lastActualPaint<1000/30)return;lastActualPaint=paintNow;const {clientWidth,clientHeight}=canvas;if(!clientWidth||!clientHeight)return;const w=online?onlineCourse.width:clientWidth,h=online?onlineCourse.height:clientHeight;ctx.save();ctx.scale(clientWidth/w,clientHeight/h);renderMapRanking();frameCourse(w,h,performance.now());ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.zoom,view.zoom);ctx.fillStyle='#eef8fc';ctx.fillRect(-view.x/view.zoom,-view.y/view.zoom,w/view.zoom,h/view.zoom);
 const lapStatus=$('lapStatus'),twoLaps=displayedRaceFormat()==='B';
@@ -445,10 +454,10 @@ ctx.save();ctx.translate(w*.5,bottom);ctx.rotate(-race.startLineAngle*Math.PI/18
 // The hull artwork already points north. Rotate it from north to the
 // close-hauled bearing: wind-from minus 55° on starboard, plus 55° on port.
 ctx.save();ctx.setLineDash([3,5]);ctx.lineWidth=1.5;
-boats.forEach((boat,index)=>{if(!boat.trail||boat.trail.length<2)return;ctx.strokeStyle=boat.color+'99';ctx.beginPath();boat.trail.forEach((point,pointIndex)=>{if(pointIndex===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h)});ctx.stroke()});
+visibleBoats().forEach(boat=>{if(!boat.trail||boat.trail.length<2)return;ctx.strokeStyle=boat.color+'99';ctx.beginPath();boat.trail.forEach((point,pointIndex)=>{if(pointIndex===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h)});ctx.stroke()});
 ctx.restore();
 const controlledBoat=spectating?null:ownBoat();
-const drawOrder=[...boats].sort((a,b)=>Number(a===controlledBoat)-Number(b===controlledBoat)||a.side-b.side);
+const drawOrder=visibleBoats().sort((a,b)=>Number(a===controlledBoat)-Number(b===controlledBoat)||a.side-b.side);
 for(const boat of drawOrder)drawBoat(boat,w,h);
 for(const boat of drawOrder)drawStarboardCall(boat,w,h,mapLeft,mapTop,mapRight);
 ctx.restore();
@@ -456,7 +465,7 @@ ctx.restore();
 if(finished){
   const boat=ownBoat();
   const title=spectating?'FINISH':boat.retired?'リタイア':boat.missedFinish?'コースアウト':boat.dnf?'DNF':'FINISH';
-  const summary=spectating?boats.filter(entry=>entry.finishAt!=null).length+' / '+boats.length+'艇がゴール':
+  const summary=spectating?visibleBoats().filter(entry=>entry.finishAt!=null).length+' / '+visibleBoats().length+'艇がゴール':
     boat.retired?'':boat.missedFinish?'フィニッシュラインの外を通過':boat.dnf?'先頭艇のフィニッシュから30秒経過':finishPlace+'位でゴール'+(boat.finishedUnderTemporaryHelm?'（自動操舵中に完走）':'');
   ctx.fillStyle='#fffffff0';ctx.fillRect(0,0,w,h);ctx.textAlign='center';
   ctx.fillStyle='#176ad1';ctx.font='800 24px Manrope';ctx.fillText(title,w/2,h/2-4);
@@ -622,6 +631,12 @@ for(const id of ['replayBack','replayPause','replayForward'])$(id).hidden=!repla
 $('replayPause').textContent=replayPaused?'再開':'一時停止';
 const boat=ownBoat();
 const prestarting=!replaying&&!spectating&&(online?online.phase==='countdown':countingDown);
+const canPlace=Boolean(prestarting&&online?.mode==='strategy'&&online.connected&&online.hasFrame);
+$('course').dataset.placeBoats=String(canPlace);
+$('placementHint').hidden=!canPlace;
+if(canPlace)$('placementHint').textContent=online.players.some(player=>player.slot===online.slot&&player.host)?
+  '艇をドラッグしてスタートラインの後ろに配置できます。':'自艇をドラッグしてスタートラインの後ろに配置できます。';
+else boatDrag=null;
 $('prestartControls').hidden=!prestarting;
 $('normalRaceControls').hidden=Boolean(online?online.phase==='countdown':countingDown);
 $('prestartTack').disabled=boat.turning||Boolean(online&&(!online.connected||!online.hasFrame));
@@ -640,7 +655,7 @@ $('rematch').disabled=!canRematch();
 if(prestarting){$('tack').disabled=boat.turning||Boolean(online&&(!online.connected||!online.hasFrame));$('tack').textContent=boat.turning?'タック中…':'タック';return;}
 if(online){
   if(online.phase==='staging'){
-    $('tack').disabled=!online.connected||!online.players.some(player=>player.slot===online.slot&&player.host)||online.players.length<2||online.players.some(player=>!player.connected);
+    $('tack').disabled=!online.connected||!online.players.some(player=>player.slot===online.slot&&player.host)||online.players.length<(online.mode==='strategy'?1:2)||online.players.some(player=>!player.connected);
     $('tack').textContent=online.players.some(player=>player.slot===online.slot&&player.host)?'レース開始':'ホストの開始待ち';
     return;
   }
@@ -700,7 +715,7 @@ function isRematchHost(){
 return online?.phase==='results'&&online.players.some(player=>player.slot===online.slot&&player.host);
 }
 function canRematch(){
-return isRematchHost()&&online.connected&&online.players.length>=2&&online.players.every(player=>player.connected);
+return isRematchHost()&&online.connected&&online.players.length>=(online.mode==='strategy'?1:2)&&online.players.every(player=>player.connected);
 }
 function loadWindSettings(){
   try{
@@ -890,7 +905,7 @@ function renderResults(){
   }));
 }
 function raceAction(){
-if(resultsOpen||windSettingsOpen||boatProfilesOpen||playMode==='home'||(playMode==='online'&&!online))return;
+if(resultsOpen||windSettingsOpen||boatProfilesOpen||playMode==='home'||(isOnlineMode(playMode)&&!online))return;
 if(online){
   if(online.phase==='staging'){
     if(!$('tack').disabled)roomClient.begin(online.raceId);
@@ -907,6 +922,52 @@ toast(maneuver+'！ '+(boat.side===1?'スターボード':'ポート')+'へ');
 updateRaceButton();
 draw();
 }
+function pointerCoursePosition(event){
+  const bounds=canvas.getBoundingClientRect();
+  const x=(event.clientX-bounds.left)*onlineCourse.width/bounds.width;
+  const y=(event.clientY-bounds.top)*onlineCourse.height/bounds.height;
+  return {x:(x-view.x)/(view.zoom*onlineCourse.width),y:(y-view.y)/(view.zoom*onlineCourse.height)};
+}
+canvas.addEventListener('pointerdown',event=>{
+  if(canvas.dataset.placeBoats!=='true'||boatDrag||event.button!==0||!view.prestart)return;
+  const pointer=pointerCoursePosition(event);
+  const host=online.players.some(player=>player.slot===online.slot&&player.host);
+  const candidates=host?visibleBoats():[ownBoat()];
+  const boatScale=(startLineRight-startLineLeft)*onlineCourse.width/200;
+  let nearest=Math.max(22/view.zoom,16*boatScale),selected;
+  for(const boat of candidates){
+    if(raceEnded(boat))continue;
+    const pose=visualBoat(boat);
+    const distance=Math.hypot((pointer.x-pose.x)*onlineCourse.width,(pointer.y-pose.y)*onlineCourse.height);
+    if(distance<=nearest){nearest=distance;selected={boat,pose};}
+  }
+  if(!selected)return;
+  boatDrag={id:event.pointerId,boat:selected.boat,position:{x:selected.pose.x,y:selected.pose.y},
+    offsetX:pointer.x-selected.pose.x,offsetY:pointer.y-selected.pose.y,lastSent:-Infinity,moved:false};
+  canvas.setPointerCapture(event.pointerId);
+  event.preventDefault();
+});
+function moveDraggedBoat(event,final=false){
+  if(boatDrag?.id!==event.pointerId)return;
+  if(canvas.dataset.placeBoats!=='true'||!view.prestart){boatDrag=null;return;}
+  const pointer=pointerCoursePosition(event);
+  const {boat,offsetX,offsetY}=boatDrag;
+  const position=race.prestartPlacement(boat,pointer.x-offsetX,pointer.y-offsetY);
+  const moved=position.x!==boatDrag.position.x||position.y!==boatDrag.position.y;
+  boatDrag.position=position;
+  boatDrag.moved||=moved;
+  if(boatDrag.moved&&(final||performance.now()-boatDrag.lastSent>=85)){
+    roomClient.placeBoat(online.raceId,boats.indexOf(boat),position.x,position.y);
+    boatDrag.lastSent=performance.now();
+  }
+  if(final)boatDrag=null;
+  draw();
+}
+canvas.addEventListener('pointermove',moveDraggedBoat);
+canvas.addEventListener('pointerup',event=>moveDraggedBoat(event,true));
+for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,event=>{
+  if(boatDrag?.id===event.pointerId)boatDrag=null;
+});
 $('restartRace').addEventListener('click',restartRace);
 $('prestartTack').addEventListener('click',()=>{if(!$('prestartTack').disabled)raceAction();});
 document.querySelectorAll('[data-prestart]').forEach(button=>button.addEventListener('click',()=>{
@@ -1159,18 +1220,23 @@ $('windSettingsBack').addEventListener('click',()=>{
   $('showWindSettings').focus();
 });
 
+function isOnlineMode(mode){
+  return mode==='online'||mode==='strategy';
+}
 function showMode(mode,focus=false){
   const raceVisible=['staging','countdown','racing','results'].includes(online?.phase);
   if(playMode!==mode){resultsOpen=false;windSettingsOpen=false;boatProfilesOpen=false;}
   playMode=mode;
   $('homeView').hidden=mode!=='home';
   $('playView').hidden=mode==='home';
-  $('onlinePanel').hidden=mode!=='online'||raceVisible||resultsOpen||windSettingsOpen;
-  $('raceView').hidden=resultsOpen||windSettingsOpen||boatProfilesOpen||mode==='home'||(mode==='online'&&!raceVisible);
+  $('playView').setAttribute('aria-label',mode==='strategy'?'戦略モード':'プレー画面');
+  $('strategyTitle').hidden=mode!=='strategy';
+  $('onlinePanel').hidden=!isOnlineMode(mode)||raceVisible||resultsOpen||windSettingsOpen;
+  $('raceView').hidden=resultsOpen||windSettingsOpen||boatProfilesOpen||mode==='home'||(isOnlineMode(mode)&&!raceVisible);
   $('resultsView').hidden=!resultsOpen||mode==='home';
   $('windSettingsView').hidden=!windSettingsOpen||mode==='home';
   $('backHome').hidden=resultsOpen||windSettingsOpen||boatProfilesOpen;
-  $('showWindSettings').hidden=resultsOpen||windSettingsOpen||boatProfilesOpen||(mode==='online'&&!online);
+  $('showWindSettings').hidden=resultsOpen||windSettingsOpen||boatProfilesOpen||(isOnlineMode(mode)&&!online);
   $('showBoatProfiles').hidden=mode!=='solo'||resultsOpen||windSettingsOpen||boatProfilesOpen;
   $('boatProfilesView').hidden=!boatProfilesOpen||mode!=='solo';
   $('boatProfilesNavigation').hidden=$('boatProfilesView').hidden;
@@ -1186,7 +1252,7 @@ function resetLocalSession(){
   resultsOpen=false;windSettingsOpen=false;boatProfilesOpen=false;
   running=false;countingDown=false;replaying=false;replayPaused=false;spectating=false;replayTrails=[];
   $('toast').classList.remove('show');
-  boats.forEach((boat,index)=>{boat.human=index===0;boat.playerName=null;});
+  boats.forEach((boat,index)=>{boat.human=index===0;boat.playerName=null;boat.absent=false;});
   canvas.parentElement.classList.remove('online-course');
   race.randomizeStartPositions();prepareLocalRace();updateRaceButton();
 }
@@ -1194,9 +1260,12 @@ $('chooseSolo').addEventListener('click',()=>{
   showMode('solo',true);prepareLocalRace();updateRaceButton();fit();
 });
 $('chooseOnline').addEventListener('click',()=>showMode('online',true));
-const invitedRoom=new URL(location.href).searchParams.get('room');
-showMode(/^[\da-f]{8}$/i.test(invitedRoom??'')?'online':'home');
+$('chooseStrategy').addEventListener('click',()=>showMode('strategy',true));
+const inviteParams=new URL(location.href).searchParams;
+const inviteMode=inviteParams.get('mode')==='strategy'?'strategy':'online';
+showMode(/^[\da-f]{8}$/i.test(inviteParams.get('room')??'')?inviteMode:'home');
 const roomClient=setupOnline({
+  getMode:()=>playMode,
   getWindSettings:()=>pendingWindSettings,
   getBoatSettings:()=>pendingBoatSettings,
   getRaceFormat:()=>pendingRaceFormat,
@@ -1219,6 +1288,7 @@ const roomClient=setupOnline({
         boat.lap=1;boat.dnf=false;boat.retired=false;boat.retiredAt=null;boat.temporaryHelm=false;boat.finishedUnderTemporaryHelm=false;boat.markAssist=false;boat.autoTackUntil=0;boat.autoJibeUntil=0;boat.trail=[];
       }
     }
+    if(room.mode==='strategy'&&(newRace||room.phase==='staging'))boats.forEach((boat,index)=>{boat.absent=!room.players.some(player=>player.slot===index);});
     const hasFrame=!newRace&&online.hasFrame;
     online={...room,hasFrame,connected};
     race.setStartLineAngle(room.activeStartLineAngle??room.startLineAngle);
@@ -1227,7 +1297,7 @@ const roomClient=setupOnline({
     if(initial){
       canvas.parentElement.classList.add('online-course');
     }
-    showMode('online');
+    showMode(room.mode==='strategy'?'strategy':'online');
     if(!replaying){
       running=online.phase==='racing';
       finished=online.phase==='results'&&hasFrame;
@@ -1286,11 +1356,11 @@ const roomClient=setupOnline({
   },
   onLeave(){
     resetLocalSession();
-    showMode('online');
+    showMode(playMode);
   },
 });
 $('backHome').addEventListener('click',()=>{
-  if(playMode==='online')roomClient.leave();
+  if(isOnlineMode(playMode))roomClient.leave();
   resetLocalSession();
   showMode('home',true);
 });

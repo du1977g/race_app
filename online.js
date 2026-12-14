@@ -1,6 +1,6 @@
 'use strict';
 
-function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getWindSettings, getBoatSettings, getRaceFormat, getCountdownSeconds, getStartLineAngle, getStartLineAngleMode, getUpperMark, onWindSettingsError}) {
+function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getMode, getWindSettings, getBoatSettings, getRaceFormat, getCountdownSeconds, getStartLineAngle, getStartLineAngleMode, getUpperMark, onWindSettingsError}) {
   const form = document.getElementById('roomForm');
   const name = document.getElementById('playerName');
   const create = document.getElementById('roomCreate');
@@ -31,9 +31,11 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     } catch {}
   }
 
-  function inviteUrl(roomCode) {
+  function inviteUrl(roomCode, mode) {
     const url = new URL(location.href);
     url.searchParams.set('room', roomCode);
+    if (mode === 'strategy') url.searchParams.set('mode', mode);
+    else url.searchParams.delete('mode');
     return url;
   }
 
@@ -50,11 +52,11 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     const me = room.players.find(player => player.slot === room.slot);
     const waiting = room.phase === 'lobby' || room.phase === 'results';
     start.hidden = !waiting || !me?.host;
-    start.disabled = !connected || room.players.length < 2 ||
+    start.disabled = !connected || room.players.length < (room.mode === 'strategy' ? 1 : 2) ||
       room.players.some(player => !player.connected);
     start.textContent = room.phase === 'results' ? '再戦開始' : 'レース開始';
 
-    invitation.value = inviteUrl(room.code).href;
+    invitation.value = inviteUrl(room.code, room.mode).href;
     shareInvite.hidden = typeof navigator.share !== 'function';
     document.getElementById('roomTitle').textContent = 'ルーム ' + room.code + '（参加受付は作成から3分間）';
     players.replaceChildren(...room.players.map(player => {
@@ -67,7 +69,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       item.textContent = player.name + (flags.length ? '（' + flags.join('・') + '）' : '');
       return item;
     }));
-    if (waiting && room.players.length < 5) {
+    if (waiting && room.mode !== 'strategy' && room.players.length < 5) {
       const item = document.createElement('li');
       item.textContent = 'CPU ' + (5 - room.players.length) + '艇';
       players.append(item);
@@ -82,7 +84,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       phase === 'racing' ? 'レース中' :
       phase === 'staging' ? 'ホストのレース開始を待っています。' :
       phase === 'results' ? 'レース終了。ホストが「もう一度レース」を押すと再戦できます。' :
-      '2人以上が参加し、全員が接続していればホストが開始できます。';
+      (room.mode === 'strategy' ? '1人からホストが開始できます。' : '2人以上が参加し、全員が接続していればホストが開始できます。');
     if (status.textContent !== message) {
       status.textContent = message;
       if (phase === 'countdown') onCountdown(seconds);
@@ -104,6 +106,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     if (wasInRoom) {
       const url = new URL(location.href);
       url.searchParams.delete('room');
+      url.searchParams.delete('mode');
       history.replaceState(null, '', url);
       setInvitation(null);
       onLeave();
@@ -143,7 +146,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       const message = JSON.parse(event.data);
       if (message.type === 'joined') {
         saveSession({code: message.code, token: message.token});
-        history.replaceState(null, '', inviteUrl(session.code));
+        history.replaceState(null, '', inviteUrl(session.code, message.mode));
       } else if (message.type === 'room') {
         const initial = !room;
         room = {...message, countdownUntil: performance.now() + message.countdownMs};
@@ -203,7 +206,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       return;
     }
     connect({type, name: name.value.trim(), code: invitedCode ?? '',
-      ...(type === 'create' ? {windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.(), raceFormat: getRaceFormat?.(), countdownSeconds: getCountdownSeconds?.(), startLineAngle: getStartLineAngle?.(), startLineAngleMode: getStartLineAngleMode?.(), upperMark: getUpperMark?.()} : {})});
+      ...(type === 'create' ? {mode: getMode?.(), windSettings: getWindSettings?.(), boatSettings: getBoatSettings?.(), raceFormat: getRaceFormat?.(), countdownSeconds: getCountdownSeconds?.(), startLineAngle: getStartLineAngle?.(), startLineAngleMode: getStartLineAngleMode?.(), upperMark: getUpperMark?.()} : {})});
   });
   start.addEventListener('click', () => send({type: 'start'}));
   function leave() {
@@ -211,6 +214,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     closeRoom('');
     const url = new URL(location.href);
     url.searchParams.delete('room');
+    url.searchParams.delete('mode');
     history.replaceState(null, '', url);
     setInvitation(null);
   }
@@ -255,6 +259,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     }
   } catch {}
   return {prestart: (raceId, mode) => send({type: 'prestart', raceId, mode}),pump: raceId => send({type: 'pump', raceId}),maneuver: raceId => send({type: 'maneuver', raceId}),
+    placeBoat: (raceId, slot, x, y) => send({type: 'placeBoat', raceId, slot, x, y}),
     begin: raceId => send({type: 'begin', raceId}),
     restart: raceId => send({type: 'restart', raceId}),
     setWindSettings: (settings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, upperMark) => send({type: 'windSettings', settings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode, upperMark}),

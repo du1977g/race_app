@@ -421,3 +421,110 @@ test('レースA・Bでコース再読み込みを共有し、表示中の配置
     assert.equal(guest.messages.at(-1).mark, mark);
   }
 });
+
+test('戦略モードのルームは参加・再接続後も戦略モードとして配信される', () => {
+  const {connect, send} = setupServer(() => 0);
+  const host = connect(), guest = connect(), regularHost = connect();
+  send(regularHost, {type: 'create', name: 'Regular'});
+  assert.equal(regularHost.messages.at(-1).mode, 'online');
+  send(host, {type: 'create', name: 'Host', mode: 'strategy'});
+  const {room} = host;
+  send(guest, {type: 'join', code: room.code, name: 'Guest'});
+  assert.equal(guest.messages.find(message => message.type === 'joined').mode, 'strategy');
+  assert.equal(guest.messages.at(-1).mode, 'strategy');
+  send(host, {type: 'start'});
+  send(host, {type: 'begin', raceId: room.raceId});
+  assert.equal(room.phase, 'countdown');
+  guest.close();
+  const resumed = connect();
+  send(resumed, {type: 'resume', code: room.code, token: guest.player.token});
+  assert.equal(resumed.messages.find(message => message.type === 'joined').mode, 'strategy');
+  assert.equal(resumed.messages.find(message => message.type === 'room').phase, 'countdown');
+  assert.equal(resumed.messages.at(-1).type, 'frames');
+});
+
+
+test('戦略モードはレースA・Bを1艇で開催し、CPU艇を順位と成績に含めない', () => {
+  for (const raceFormat of ['A', 'B']) {
+    let now = 0;
+    const {connect, send, tick} = setupServer(() => now);
+    const host = connect();
+    send(host, {type: 'create', name: 'Host', mode: 'strategy', raceFormat});
+    const {room} = host;
+    send(host, {type: 'start'});
+    assert.equal(room.phase, 'staging');
+    const boat = room.race.boats[host.player.slot];
+    assert.equal(room.race.rankedBoats().length, 1);
+    const staged = host.messages.at(-1).frames[0];
+    assert.deepEqual(staged.order, [0]);
+    assert.equal(staged.boats.filter(entry => !entry.absent).length, 1);
+    send(host, {type: 'begin', raceId: room.raceId});
+    assert.equal(room.phase, 'countdown');
+    const placedAt = [boat.x, boat.y];
+    now += 1000;
+    tick();
+    assert.deepEqual([boat.x, boat.y], placedAt);
+    now = room.startAt + 50;
+    tick();
+    assert.equal(room.phase, 'racing');
+    const line = room.race.startLine;
+    Object.assign(boat, {x: .5, y: line.yAt(.5) - .001, leg: 'downwind', lap: raceFormat === 'B' ? 2 : 1});
+    for (let i = 0; i < 10 && room.phase === 'racing'; i++) {
+      now += 50;
+      tick();
+    }
+    assert.equal(room.phase, 'results');
+    assert.equal(room.series.entries.length, 1);
+    assert.equal(room.series.races[0].results.length, 1);
+    send(host, {type: 'rematch', raceId: room.raceId});
+    assert.equal(room.phase, 'countdown');
+  }
+});
+
+test('戦略モードの配置は自艇とホストの全艇操作に限り、カウントダウン中だけ反映する', () => {
+  let now = 0;
+  const {connect, send, tick} = setupServer(() => now);
+  const host = connect();
+  send(host, {type: 'create', name: 'Host', mode: 'strategy', startLineAngle: 15});
+  const {room} = host;
+  const guests = Array.from({length: 4}, (_, i) => {
+    const guest = connect();
+    send(guest, {type: 'join', name: 'Guest ' + (i + 1), code: room.code});
+    return guest;
+  });
+  const rejected = connect();
+  send(rejected, {type: 'join', name: 'Sixth', code: room.code});
+  assert.equal(rejected.messages.at(-1).type, 'error');
+  send(host, {type: 'start'});
+  assert.equal(room.race.rankedBoats().length, 5);
+  const {race, raceId} = room;
+  const guest = guests[0], other = guests[1], boat = race.boats[guest.player.slot];
+  const place = (sender, target, x, y) => send(sender, {type: 'placeBoat', slot: target.player.slot, raceId, x, y});
+  const initial = [boat.x, boat.y];
+  place(host, guest, .6, .95);
+  assert.deepEqual([boat.x, boat.y], initial);
+  send(host, {type: 'begin', raceId});
+  const start = [boat.x, boat.y];
+  place(other, guest, .6, .95);
+  assert.deepEqual([boat.x, boat.y], start);
+  place(guest, guest, .5, .2);
+  assert.equal(boat.x, .5);
+  assert.ok(boat.y > race.startLine.yAt(.5));
+  place(host, guest, .68, .94);
+  assert.deepEqual([boat.x, boat.y], [.68, .94]);
+  now += 500;
+  tick();
+  assert.deepEqual([boat.x, boat.y], [.68, .94]);
+  const remote = guests[2].messages.at(-1).frames[0].boats[guest.player.slot];
+  assert.deepEqual([remote.x, remote.y], [.68, .94]);
+  send(guest, {type: 'prestart', mode: 'upwind', raceId});
+  now += 400;
+  tick();
+  assert.ok(boat.y < .94);
+  place(host, guest, .68, .94);
+  send(guest, {type: 'maneuver', raceId});
+  assert.equal(boat.turning, true);
+  now = room.startAt;
+  place(host, guest, .32, .95);
+  assert.deepEqual([boat.x, boat.y], [.68, .94]);
+});
