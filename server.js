@@ -101,16 +101,18 @@ function snapshot(race) {
       displayHeading: boat.displayHeading, leg: boat.leg, lap: boat.lap, turning: boat.turning,
       markRoute: Boolean(boat.markRoute), markAssist: boat.markAssist, startAssist: boat.startAssist, autoTackUntil: boat.autoTackUntil, autoJibeUntil: boat.autoJibeUntil, finishAssist: boat.finishAssist,
       starboardCall: boat.starboardCall,
-      finishAt: boat.finishAt, dnf: boat.dnf, missedFinish: boat.missedFinish, retired: boat.retired,
+      finishAt: boat.finishAt, temporaryHelm: boat.temporaryHelm && !race.raceEnded(boat),
+      finishedUnderTemporaryHelm: boat.finishedUnderTemporaryHelm, retiredAt: boat.retiredAt, dnf: boat.dnf, missedFinish: boat.missedFinish, retired: boat.retired,
     })),
   };
 }
 
-function sendFrames(room, socket, from) {
+function sendFrames(room, socket, from, includeCurrent = false) {
   send(socket, {
     type: 'frames', raceId: room.raceId, from, windSeed: room.race.windSeed, windField: room.race.windDescriptor,
     startLineAngle: room.race.startLineAngle, mark: room.race.markApproach.left, names: room.names,
     frames: room.frames.slice(from),
+    ...(includeCurrent && {current: snapshot(room.race)}),
   });
 }
 
@@ -122,17 +124,31 @@ function removePlayer(room, player) {
   }
 }
 
+function activeBoat(room, player) {
+  if (!['countdown', 'racing'].includes(room.phase) || player.raceId !== room.raceId) return;
+  const boat = room.race.boats[player.slot];
+  if (!room.race.raceEnded(boat)) return boat;
+}
+
+function retireBoat(room, player) {
+  const boat = activeBoat(room, player);
+  if (!boat) return;
+  boat.temporaryHelm = false;
+  boat.retired = true;
+  boat.retiredAt = room.race.windTime;
+}
+
 function disconnect(socket, leaving = false) {
   const {room, player} = socket;
   if (!player || player.socket !== socket) return;
   player.socket = null;
   player.expires = Date.now() + graceMs;
   if (leaving) {
-    if (room.phase === 'countdown' || room.phase === 'racing') {
-      const boat = room.race.boats[player.slot];
-      if (!room.race.raceEnded(boat)) boat.retired = true;
-    }
+    retireBoat(room, player);
     removePlayer(room, player);
+  } else {
+    const boat = activeBoat(room, player);
+    if (boat) boat.temporaryHelm = true;
   }
   if (!members(room).length) rooms.delete(room.code);
   else publishRoom(room);
@@ -148,6 +164,8 @@ function joinRoom(socket, message) {
     }
     const previous = player.socket;
     player.socket = socket;
+    const boat = activeBoat(room, player);
+    if (boat) boat.temporaryHelm = false;
     previous?.close(4001);
     attach(socket, room, player);
     return;
@@ -200,7 +218,7 @@ function attach(socket, room, player) {
   socket.player = player;
   send(socket, {type: 'joined', code: room.code, token: player.token});
   publishRoom(room);
-  if (room.race) sendFrames(room, socket, 0);
+  if (room.race) sendFrames(room, socket, 0, true);
 }
 
 function startRace(room, staging = false) {
@@ -290,7 +308,7 @@ sockets.on('connection', socket => {
       }
       Object.assign(room, {windSettings, boatSettings, raceFormat, countdownSeconds, startLineAngle, startLineAngleMode});
       publishRoom(room);
-    } else if (message.type === 'maneuver' && ['countdown','racing'].includes(room.phase) && message.raceId === room.raceId) {
+    } else if (message.type === 'maneuver' && message.raceId === room.raceId && activeBoat(room, player)) {
       room.race.maneuver(room.race.boats[player.slot]);
     } else if (message.type === 'prestart' && room.phase === 'countdown' && message.raceId === room.raceId && player.raceId === room.raceId) {
       room.race.prestart(room.race.boats[player.slot],message.mode);
@@ -323,16 +341,15 @@ setInterval(() => {
       socket.ping();
     }
   }
-}, 10_000).unref();
+}, 3_000).unref();
 
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     let changed = false;
-    const active = room.phase === 'countdown' || room.phase === 'racing';
-    for (const [player, slot] of members(room)) {
+    for (const [player] of members(room)) {
       if (player.socket || player.expires > now) continue;
-      if (active && !room.race.raceEnded(room.race.boats[slot])) room.race.boats[slot].retired = true;
+      retireBoat(room, player);
       removePlayer(room, player);
       changed = true;
     }

@@ -14,6 +14,7 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
   const storageKey = 'course-race-room';
   let socket, session, room, retry, pending, connected = false;
   let invitedCode = null;
+  let disconnectCurrent;
 
   function setInvitation(roomCode) {
     invitedCode = roomCode;
@@ -126,6 +127,14 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
     const timeout = setTimeout(() => {
       if (current === socket && !connected) current.close();
     }, 5000);
+    function markReady() {
+      clearTimeout(timeout);
+      pending = null;
+      if (!connected) {
+        connected = true;
+        onConnection(true);
+      }
+    }
     current.addEventListener('open', () => {
       if (current === socket) send(request);
     });
@@ -133,20 +142,22 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       if (current !== socket) return;
       const message = JSON.parse(event.data);
       if (message.type === 'joined') {
-        clearTimeout(timeout);
-        pending = null;
-        connected = true;
         saveSession({code: message.code, token: message.token});
         history.replaceState(null, '', inviteUrl(session.code));
       } else if (message.type === 'room') {
         const initial = !room;
         room = {...message, countdownUntil: performance.now() + message.countdownMs};
-        onRoom(room, initial);
-        onConnection(true);
+        const awaitingFrame = !connected && room.phase !== 'lobby';
+        onRoom(room, initial, !awaitingFrame);
+        if (!awaitingFrame) markReady();
         render();
         refreshStatus();
       } else if (message.type === 'frames') {
-        onFrames(message);
+        if (onFrames(message) && !connected) {
+          markReady();
+          render();
+          refreshStatus();
+        }
       } else if (message.type === 'expired') {
         closeRoom('復帰期限が切れたか、ルームが終了しました。');
       } else if (message.type === 'error') {
@@ -156,13 +167,14 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
         onWindSettingsError?.(message.message);
       }
     });
-    current.addEventListener('close', event => {
+    function handleClose(event) {
       clearTimeout(timeout);
       if (current !== socket) return;
-      if (event.code === 4001) {
+      if (event?.code === 4001) {
         closeRoom('この艇は別の画面で接続されました。');
         return;
       }
+      socket = null;
       connected = false;
       pending = null;
       render();
@@ -173,9 +185,16 @@ function setupOnline({onRoom, onFrames, onCountdown, onConnection, onLeave, getW
       } else {
         status.textContent = '対戦サーバーに接続できませんでした。';
       }
-    });
+    }
+    disconnectCurrent = () => {
+      if (!session || current !== socket) return;
+      handleClose();
+      current.close();
+    };
+    current.addEventListener('close', handleClose);
   }
 
+  window.addEventListener('offline', () => disconnectCurrent?.());
   form.addEventListener('submit', event => {
     event.preventDefault();
     const type = invitedCode ? 'join' : 'create';

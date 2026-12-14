@@ -102,6 +102,7 @@ button:focus-visible,summary:focus-visible{outline:3px solid #176ad1;outline-off
 </div>
 <p id="roomStatus" role="status"></p>
 </section>
+<p id="raceConnectionStatus" role="status" hidden></p>
 <div class="grid" id="raceView">
 <aside class="map-ranking" aria-label="現在の順位"><ol id="raceRanking" role="list"></ol></aside>
 <div id="lapStatus" class="map-ranking" hidden></div>
@@ -192,7 +193,7 @@ const race=createRace({cpuProfiles:true});
 const {boats,markApproach,raceEnded}=race;
 const rankedBoats=()=>onlineOrder?onlineOrder.map(slot=>boats[slot]):race.rankedBoats();
 const ownBoat=()=>boats[online?.slot??0];
-const boatLabel=boat=>online?(boat.playerName??boat.name):boat.human||boat===boats[0]?'YOU':boat.name;
+const boatLabel=boat=>online?(boat.playerName??boat.name)+(boat.temporaryHelm?'（自動操舵中）':''):boat.human||boat===boats[0]?'YOU':boat.name;
 let online=null,onlineOrder=null,playMode='home';
 const soloStorageKey='course-race-solo-results';
 let resultsOpen=false,soloStorageError=false,soloSeries=loadSoloSeries();
@@ -441,7 +442,7 @@ if(finished){
   const boat=ownBoat();
   const title=spectating?'FINISH':boat.retired?'リタイア':boat.missedFinish?'コースアウト':boat.dnf?'DNF':'FINISH';
   const summary=spectating?boats.filter(entry=>entry.finishAt!=null).length+' / '+boats.length+'艇がゴール':
-    boat.retired?'':boat.missedFinish?'フィニッシュラインの外を通過':boat.dnf?'先頭艇のフィニッシュから30秒経過':finishPlace+'位でゴール';
+    boat.retired?'':boat.missedFinish?'フィニッシュラインの外を通過':boat.dnf?'先頭艇のフィニッシュから30秒経過':finishPlace+'位でゴール'+(boat.finishedUnderTemporaryHelm?'（自動操舵中に完走）':'');
   ctx.fillStyle='#fffffff0';ctx.fillRect(0,0,w,h);ctx.textAlign='center';
   ctx.fillStyle='#176ad1';ctx.font='800 24px Manrope';ctx.fillText(title,w/2,h/2-4);
   ctx.fillStyle='#41658a';ctx.font='800 22px Manrope';ctx.fillText(summary,w/2,h/2+28,w-24);
@@ -449,10 +450,13 @@ if(finished){
 ctx.restore();
 }
 function drawBoat(boat,width,height){
+const retirementOpacity=boat.retired?Math.max(0,.5*(1-(race.windTime-(boat.retiredAt??race.windTime))/2)):1;
+if(!retirementOpacity)return;
 const pose=visualBoat(boat),bx=pose.x*width,by=pose.y*height;
 const pumping=boat.pumpRemaining>0&&!raceEnded(boat);
 const maneuverUntil=Math.max(boat.autoTackUntil??0,boat.autoJibeUntil??0);
 ctx.save();
+ctx.globalAlpha*=retirementOpacity;
 ctx.translate(bx,by);
 const scale=view.prestart?(startLineRight-startLineLeft)*width/200:1;
 ctx.scale(scale,scale);
@@ -495,7 +499,7 @@ function drawSail(side,flutter=0){
   ctx.fillStyle='#000000';ctx.beginPath();ctx.arc(0,0,boatDotRadius,0,Math.PI*2);ctx.fill();ctx.restore();
 }
 function drawStarboardCall(boat,width,height,mapLeft,mapTop,mapRight){
-if(!boat.starboardCall)return;
+if(!boat.starboardCall||boat.retired)return;
 const anchorX=boat.x*width;
 const x=Math.max(mapLeft+3,Math.min(mapRight-55,anchorX-26));
 const y=Math.max(mapTop+3,boat.y*height-42);
@@ -838,7 +842,9 @@ function renderResults(){
     const boatCell=cell('','boat-cell');boatCell.append(createBoatIcon(color,row.name));
     if(online){const name=document.createElement('span');name.className='boat-name';name.textContent=row.name;boatCell.append(name);}
     for(const score of row.scores){
-      const td=cell(score.points+(score.status?' '+score.status:''),score.excluded?'excluded':'');
+      const status=online&&score.status==='RET'?'リタイア':score.status;
+      const note=score.finishedUnderTemporaryHelm?'（自動操舵中に完走）':'';
+      const td=cell(score.points+(status?' '+status:'')+note,score.excluded?'excluded':'');
       if(score.excluded)td.setAttribute('aria-label',td.textContent+'（除外）');
     }
     cell(row.gross);cell(row.total,'net');
@@ -1121,6 +1127,7 @@ function showMode(mode,focus=false){
 function resetLocalSession(){
   clearInterval(interval);clearInterval(replayTimer);clearTimeout(showToastTimer);
   online=null;onlineOrder=null;
+  $('raceConnectionStatus').hidden=true;
   resultsOpen=false;windSettingsOpen=false;boatProfilesOpen=false;
   running=false;countingDown=false;replaying=false;replayPaused=false;spectating=false;replayTrails=[];
   $('toast').classList.remove('show');
@@ -1142,7 +1149,7 @@ const roomClient=setupOnline({
   getStartLineAngle:()=>pendingStartLineAngle,
   getStartLineAngleMode:()=>pendingStartLineAngleMode,
   onWindSettingsError(message){$('windSettingsNotice').textContent=message;toast(message);},
-  onRoom(room,initial){
+  onRoom(room,initial,connected){
     const newRace=initial||room.raceId!==online.raceId;
     if(newRace){
       clearInterval(interval);
@@ -1153,11 +1160,11 @@ const roomClient=setupOnline({
       for(const boat of boats){
         boat.playerName=null;
         boat.pumpsLeft=room.boatSettings?.pumpCount??defaultBoatSettings.pumpCount;boat.pumpRemaining=0;
-        boat.lap=1;boat.dnf=false;boat.markAssist=false;boat.autoTackUntil=0;boat.autoJibeUntil=0;boat.trail=[];
+        boat.lap=1;boat.dnf=false;boat.retired=false;boat.retiredAt=null;boat.temporaryHelm=false;boat.finishedUnderTemporaryHelm=false;boat.markAssist=false;boat.autoTackUntil=0;boat.autoJibeUntil=0;boat.trail=[];
       }
     }
     const hasFrame=!newRace&&online.hasFrame;
-    online={...room,hasFrame,connected:true};
+    online={...room,hasFrame,connected};
     race.setStartLineAngle(room.phase==='staging'&&room.startLineAngleMode!=='random'?room.startLineAngle:room.activeStartLineAngle??room.startLineAngle);
     spectating=room.phase==='results'&&room.inRace===false;
     boats.forEach((boat,index)=>{boat.human=!spectating&&index===room.slot;});
@@ -1173,7 +1180,9 @@ const roomClient=setupOnline({
     }
   },
   onFrames(message){
-    if(!online||message.raceId!==online.raceId||replaying) return;
+    if(!online||message.raceId!==online.raceId) return false;
+    if(replaying&&online.connected)return true;
+    if(replaying)stopReplay();
     if(message.windField)race.setWindDescriptor(message.windField);
     race.setStartLineAngle(message.startLineAngle);
     if(message.from===0){
@@ -1191,7 +1200,7 @@ const roomClient=setupOnline({
       });
       raceFrames.push(frame);
     }
-    const frame=raceFrames.at(-1);
+    const frame=message.current??raceFrames.at(-1);
     updateViewState(frame);
     frame.boats.forEach((state,index)=>{
       const {trailLength,...position}=state;
@@ -1202,6 +1211,7 @@ const roomClient=setupOnline({
     finishPlace=rankedBoats().indexOf(ownBoat())+1;
     updateRaceButton();
     draw();
+    return true;
   },
   onCountdown(){
     if(!online||online.phase!=='countdown')return;
@@ -1210,6 +1220,10 @@ const roomClient=setupOnline({
   onConnection(connected){
     if(!online)return;
     online.connected=connected;
+    const status=$('raceConnectionStatus');
+    const racing=['countdown','racing'].includes(online.phase);
+    status.hidden=connected||online.phase==='lobby';
+    status.textContent=racing?'再接続中・レースは進行中':'再接続中…';
     updateRaceButton();
     if(resultsOpen)renderResults();
     if(windSettingsOpen)renderWindSettings();

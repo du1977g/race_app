@@ -13,6 +13,7 @@ function recordRace(series, id, entrants, boats) {
   series.races.push({id, results: entrants.map((entrant, slot) => {
     const boat = boats[slot];
     return {id: entrant.id, finishAt: boat.finishAt ?? null,
+      ...(boat.finishedUnderTemporaryHelm && {finishedUnderTemporaryHelm: true}),
       status: boat.retired ? 'RET' : boat.missedFinish || boat.finishAt == null ? 'DNF' : ''};
   })});
   return true;
@@ -28,7 +29,8 @@ function standings(series) {
       if (!result || result.status) return [entry.id, {points: penalty, status: result?.status || 'DNC'}];
       const first = finishers.findIndex(other => other.finishAt === result.finishAt);
       const tied = finishers.filter(other => other.finishAt === result.finishAt).length;
-      return [entry.id, {points: first + (tied + 1) / 2, status: ''}];
+      return [entry.id, {points: first + (tied + 1) / 2, status: '',
+        ...(result.finishedUnderTemporaryHelm && {finishedUnderTemporaryHelm: true})}];
     }));
   });
   const rows = series.entries.map(entry => {

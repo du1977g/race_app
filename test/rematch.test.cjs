@@ -57,9 +57,8 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
   assert.equal(buttons.rematch.hidden, true);
 });
 
-test('ホストの再戦操作で全員が準備の再操作なしに次のレースへ進む', () => {
+function setupServer(now) {
   const intervals = [];
-  let now = 0;
   let sockets;
   class SocketServer extends EventEmitter {
     clients = new Set();
@@ -70,18 +69,24 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
     require: name => name === 'ws' ? {WebSocket: {OPEN: 1}, WebSocketServer: SocketServer} :
       name === 'node:http' ? {createServer: () => ({on() {}, listen() {}})} : localRequire(name),
     __dirname: root, process: {env: {}}, console,
-    Date: {now: () => now},
+    Date: {now},
     setInterval: (callback, ms) => { intervals.push({callback, ms}); return {unref() {}}; },
   });
   vm.runInContext(readFileSync(join(root, 'server.js'), 'utf8'), context);
   function connect() {
     const socket = new EventEmitter();
     Object.assign(socket, {readyState: 1, bufferedAmount: 0, messages: [],
-      send(data) { this.messages.push(JSON.parse(data)); }});
+      send(data) { this.messages.push(JSON.parse(data)); }, close() { this.emit('close'); }});
     sockets.emit('connection', socket);
     return socket;
   }
   const send = (socket, message) => socket.emit('message', JSON.stringify(message));
+  return {connect, send, tick: intervals.find(timer => timer.ms === 50).callback};
+}
+
+test('ホストの再戦操作で全員が準備の再操作なしに次のレースへ進む', () => {
+  let now = 0;
+  const {connect, send, tick} = setupServer(() => now);
   const practice = {amplitude: 10, period: 10, irregularity: 0};
   const difficult = {amplitude: 20, period: 30, irregularity: 100};
   const standard = {amplitude: 15, period: 20, irregularity: 50};
@@ -116,7 +121,6 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   const room = host.room;
   const firstRaceId = room.raceId;
   assert.equal(room.phase, 'staging');
-  const tick = intervals.find(timer => timer.ms === 50).callback;
   const stagedFrame = JSON.stringify(room.frames[0]);
   now = 5000;tick();
   assert.equal(room.phase, 'staging');
@@ -297,3 +301,81 @@ test('ホストの再戦操作で全員が準備の再操作なしに次のレ�
   assert.equal(room.phase,'staging');assert.equal(room.race.time,0);
   assert.equal(room.series.races.length,savedCount);
 });
+
+for (const raceFormat of ['A', 'B']) {
+  test('レース' + raceFormat + 'で切断艇を一時操舵し、復帰・完走・期限切れを処理する', () => {
+    let now = 0;
+    const {connect, send, tick} = setupServer(() => now);
+    function advance(ms) {
+      for (let elapsed = 0; elapsed < ms; elapsed += 50) {
+        now += 50;
+        tick();
+      }
+    }
+    const host = connect(), guest = connect(), departing = connect(), leaving = connect();
+    send(host, {type: 'create', name: 'Host', raceFormat});
+    const room = host.room;
+    send(guest, {type: 'join', code: room.code, name: 'Guest'});
+    send(departing, {type: 'join', code: room.code, name: 'Departing'});
+    send(leaving, {type: 'join', code: room.code, name: 'Leaving'});
+    send(host, {type: 'start'});
+    send(host, {type: 'begin', raceId: room.raceId});
+    const {race, raceId} = room;
+    const boat = race.boats[guest.player.slot];
+    const pumpsLeft = boat.pumpsLeft;
+    send(leaving, {type: 'leave'});
+    assert.equal(race.boats[leaving.player.slot].retired, true);
+    guest.close();
+    assert.equal(room.phase, 'countdown');
+    assert.equal(boat.temporaryHelm, true);
+    advance(350);
+    assert.ok(host.messages.findLast(m => m.type === 'frames').frames[0].boats[guest.player.slot].temporaryHelm);
+    const resumed = connect();
+    send(resumed, {type: 'resume', code: room.code, token: guest.player.token});
+    const frame = resumed.messages.at(-1).current.boats[guest.player.slot];
+    assert.equal(frame.temporaryHelm, false);
+    assert.equal(frame.x, boat.x);
+    assert.equal(frame.y, boat.y);
+    assert.equal(frame.pumpsLeft, pumpsLeft);
+    advance(room.startAt - now + 50);
+    send(resumed, {type: 'maneuver', raceId});
+    assert.equal(boat.turning, true);
+    resumed.close();
+    advance(3500);
+    assert.equal(boat.turning, false);
+    assert.equal(boat.pumpsLeft, pumpsLeft);
+    assert.equal(room.phase, 'racing');
+
+    // Put the temporarily steered boat on the last leg, just before the line.
+    const other = race.boats[departing.player.slot];
+    departing.close();
+    host.close();
+    const timeWhileOffline = race.time;
+    advance(100);
+    assert.ok(race.time > timeWhileOffline);
+    const restoredHost = connect();
+    send(restoredHost, {type: 'resume', code: room.code, token: host.player.token});
+    assert.equal(restoredHost.messages.at(-1).current.boats[host.player.slot].temporaryHelm, false);
+    const line = race.startLine;
+    const x = (line.left.x + line.right.x) / 2;
+    Object.assign(boat, {x, y: line.yAt(x) - .002, leg: 'downwind', lap: raceFormat === 'B' ? 2 : 1,
+      turning: false, markAssist: false, markRoute: null, startAssist: null});
+    advance(500);
+    assert.ok(boat.finishAt != null);
+    assert.equal(boat.finishedUnderTemporaryHelm, true);
+    advance(29400);
+    assert.equal(other.retired, true);
+    assert.equal(boat.retired, false);
+    assert.equal(room.seats[departing.player.slot], null);
+    advance(500);
+    assert.equal(room.series.races.at(-1).results[guest.player.slot].finishedUnderTemporaryHelm, true);
+    const expired = connect();
+    send(expired, {type: 'resume', code: room.code, token: departing.player.token});
+    assert.equal(expired.messages.at(-1).type, 'expired');
+    restoredHost.close();
+    advance(30000);
+    const closedRoom = connect();
+    send(closedRoom, {type: 'resume', code: room.code, token: host.player.token});
+    assert.equal(closedRoom.messages.at(-1).type, 'expired');
+  });
+}

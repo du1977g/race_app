@@ -518,7 +518,7 @@ if(boat.turning){
 }
 if(boat.leg==='downwind'){
 const heading=sailingHeading(boat);
-if(!boat.human){
+if(!boat.human||boat.temporaryHelm){
 const target=(startLineLeft+startLineRight)/2;
 const projected=lineIntercept(boat,heading,aspect);
 const opposite=lineIntercept(boat,sailingHeading(boat,-boat.side),aspect);
@@ -534,9 +534,11 @@ const heading=sailingHeading(boat);
 if(boat.markAssist)return boat.heading=boat.markAssist==='red'?Math.PI/2:-Math.PI/2;
 if(!boat.trail)boat.trail=[{x:boat.x,y:boat.y}];
 let bearing=heading;
-if(!boat.human){
+if(!boat.human||boat.temporaryHelm){
 const finalHeading=cpuFinalMarkHeading(boat,dt,width,height);
 if(finalHeading!==undefined)return boat.heading=finalHeading;
+}
+if(!boat.human){
 if(boat.cpuProfile){
   bearing=tacticalHeading(boat,heading,aspect);
   if(boat.turning){advanceTurn(boat,dt);return boat.heading;}
@@ -787,6 +789,7 @@ if(crossingX>=line.left.x&&crossingX<=line.right.x){
     return;
   }
   boat.finishAt=t-dt+fraction*dt;
+  if(boat.temporaryHelm)boat.finishedUnderTemporaryHelm=true;
 }else{
 boat.missedFinish=true;
 }
@@ -850,7 +853,7 @@ function resetBoats(){
 t=0;
 observedWind=[];
 boats.forEach(b=>{b.cpuState=null;delete b.localWind;delete b.observedWind;});
-boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.starboardCall=false;b.prestartYieldRemaining=0;b.markRoute=null;b.markAssist=false;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.started=false;b.startAssist=null;b.tackCooldown=0;b.windTackFor=0;});
+boats.forEach(b=>{b.pumpsLeft=boatSettings.pumpCount;b.pumpRemaining=0;b.y=startLineY;b.trail=[{x:b.x,y:b.y}];b.dist=0;b.finishAt=null;b.dnf=false;b.missedFinish=false;b.retired=false;b.retiredAt=null;b.temporaryHelm=false;b.finishedUnderTemporaryHelm=false;b.starboardCall=false;b.prestartYieldRemaining=0;b.markRoute=null;b.markAssist=false;b.autoTackUntil=0;b.autoJibeUntil=0;b.displayHeading=null;b.finishAssist=false;b.finishTargetX=null;b.lap=1;b.leg='upwind';b.heading=null;b.turning=false;b.turnElapsed=0;b.side=1;b.startTack=1;b.started=false;b.startAssist=null;b.tackCooldown=0;b.windTackFor=0;});
 }
 
 function prepare(aspect,raceOptions={}){
@@ -1059,6 +1062,7 @@ while(windClockOffset<target){
  // controls are updated. Old headings must not create extra line clearance.
  const shadowed=boats.map(boat=>prestartWindShadow(boat));
  boats.forEach((boat,index)=>{
+  if(raceEnded(boat))return;
   const multiplier=shadowed[index]?2:1;
   boat.x+=dx*multiplier;boat.y+=dy*multiplier;
  });
@@ -1069,7 +1073,7 @@ while(windClockOffset<target){
   speed=boat.localWind?.speed??meanSpeed;
   const velocity=.0334*(speed/(vectorField?6:12))*.25;
   if(raceEnded(boat))continue;
-  if(!boat.human&&!boat.turning&&!boat.prestartRemaining)
+  if((!boat.human||boat.temporaryHelm)&&!boat.turning&&!boat.prestartRemaining)
     planCpuStart(boat,velocity,aspect,countdownSeconds-windClockOffset+dt);
   const active=Math.min(dt,boat.prestartRemaining??0);
   if(boat.prestartYieldRemaining>0){
@@ -1086,13 +1090,13 @@ while(windClockOffset<target){
     prestartMove(boat,boat.side*velocity*.45*active*aspect-dx*active/dt,-dy*active/dt);
    }
   }
-  if(!boat.human&&boat.prestartMode==='back'&&active>0)boat.prestartNextBack=windClockOffset+1;
+  if((!boat.human||boat.temporaryHelm)&&boat.prestartMode==='back'&&active>0)boat.prestartNextBack=windClockOffset+1;
   boat.prestartRemaining=Math.max(0,(boat.prestartRemaining??0)-dt);
   if(boat.prestartRemaining<1e-9){boat.prestartRemaining=0;boat.prestartMode=null;}
   boat.y=Math.max(boat.y,prestartLineBoundary(boat));
   boat.displayHeading=null;
  }
- for(const boat of boats)boat.y=Math.max(boat.y,prestartLineBoundary(boat));
+ for(const boat of boats)if(!raceEnded(boat))boat.y=Math.max(boat.y,prestartLineBoundary(boat));
  wind=meanWind;speed=meanSpeed;
  if(windClockOffset===countdownSeconds)for(const boat of boats){boat.startTack=boat.side;boat.trail=[{x:boat.x,y:boat.y}];boat.prestartRemaining=0;boat.prestartMode=null;}
 }
