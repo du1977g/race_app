@@ -104,7 +104,7 @@ test('傾斜ラインの最初の通過だけスタートを制限し、フィ�
    near(boat.finishAt,.1);near(boat.y,line.yAt(boat.x));
   }
   const {race,boat}=controlled(format,angle),line=race.startLine;
-  Object.assign(boat,{x:line.right.x+.02,y:line.yAt(line.right.x+.02)+.001});
+  Object.assign(boat,{x:line.right.x+.02,y:line.right.y+.001});
   race.moveBoat(boat,0,.002,1,640,480);
   assert.notEqual(boat.startAssist,null);assert.equal(boat.started,false);
   for(let i=0;i<100&&!boat.started;i++)race.moveBoat(boat,0,.01,.1,640,480);
@@ -197,4 +197,24 @@ test('オンラインは角度を検証・共有し、進行中の角度は次�
  assert.equal(host.messages.at(-1).type,'windSettingsError');assert.equal(room.startLineAngleMode,'random');
  const invalid=connect();send(invalid,{type:'create',name:'Invalid',startLineAngle:1.5});
  assert.equal(invalid.messages.at(-1).type,'error');
+});
+
+test('A・Bのブイ外側の制限線は各ブイから水平に延び、最初のスタートまで有効',()=>{
+ for(const format of ['A','B'])for(const angle of [-15,0,15])for(const side of [-1,1]){
+  const {race,boat}=controlled(format,angle),line=race.startLine;
+  const buoy=side<0?line.left:line.right;
+  Object.assign(boat,{x:buoy.x+side*.04,y:buoy.y+.001,heading:0});
+  const nearBoundary=race.prestartLineBoundary(boat);
+  boat.x+=side*.02;
+  // Camera clearance varies with fleet bounds; the boundary itself stays horizontal.
+  near(race.prestartLineBoundary(boat),nearBoundary,.001);
+  race.moveBoat(boat,0,.002,1,640,480);
+  assert.equal(boat.started,false);assert.notEqual(boat.startAssist,null);
+  near(boat.y,buoy.y);
+  for(let i=0;i<200&&!boat.started;i++){
+   race.moveBoat(boat,0,.01,.1,640,480);
+   if(boat.x<line.left.x||boat.x>line.right.x)assert.ok(boat.y>=buoy.y-1e-10);
+  }
+  assert.ok(boat.started);assert.ok(boat.x>line.left.x&&boat.x<line.right.x);
+ }
 });

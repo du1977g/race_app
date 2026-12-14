@@ -14,7 +14,7 @@ function setup(format){
   return {race,boat,step:()=>race.step(++tick*dt,dt,width,height)};
 }
 
-test('レースBは通過した側の下マークを外側から回航し、2周目の通過で完走する',()=>{
+test('レースBは各下マークの真下の線を越えた時点で上りに移行し、2周目で完走する',()=>{
   for(const side of [-1,1]){
     const {race,boat,step}=setup('B');
     Object.assign(boat,{x:.5+side*.025,y:startLineY-.001,leg:'downwind',side});
@@ -22,9 +22,10 @@ test('レースBは通過した側の下マークを外側から回航し、2周
     assert.equal(boat.markRoute.lowerSide,side);
     assert.equal(boat.side,-side,'ライン到達時点でタックを切り替える');
     assert.equal(boat.startTack,-side);
-    const arc=boat.markRoute.points.filter(point=>side*point.x>0);
-    assert.ok(arc.length>0);
-    assert.ok(arc.every(point=>Math.abs(Math.hypot(point.x,point.y)-8)<1e-8));
+    const points=boat.markRoute.points;
+    assert.ok(points.slice(0,-1).every(point=>side*point.x<=0));
+    assert.ok(Math.abs(points.at(-1).x)<1e-6);
+    assert.equal(points.at(-1).y,8);
     assert.equal(boat.finishAt,null);
     assert.equal(boat.lap,1);
     assert.equal(race.maneuver(boat),false);
@@ -38,7 +39,9 @@ test('レースBは通過した側の下マークを外側から回航し、2周
     assert.ok(side*Math.sin(boat.heading)>0);
     assert.ok(Math.cos(boat.heading)>0);
     assert.ok(side*(boat.x-markX)>0);
-    assert.ok(boat.y<startLineY);
+    assert.ok(Math.abs(boat.y-(startLineY+8/height))<1e-8);
+    step();
+    assert.ok(boat.y<startLineY+8/height);
     Object.assign(boat,{x:.5,y:startLineY-.001,leg:'downwind'});
     step();
     assert.equal(race.raceEnded(boat),true);

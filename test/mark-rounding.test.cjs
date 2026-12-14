@@ -12,7 +12,7 @@ const source = readFileSync(join(__dirname, '..', 'race-engine.js'), 'utf8');
 function setup(format='A') {
   const context = vm.createContext({module: {exports: {}},
     crypto: {getRandomValues(values) { values.fill(2147483648); return values; }}});
-  vm.runInContext(source.replace('return {boats,markApproach,', 'return {advanceFleet,moveBoat,boats,markApproach,'), context);
+  vm.runInContext(source.replace('return {boats,markApproach,', 'return {startMarkRounding,advanceMarkRounding,advanceFleet,moveBoat,boats,markApproach,'), context);
   const race = context.module.exports.createRace({spatialSpeed:false});
   race.randomizeStartPositions();race.prepare(height / width,{format});
   Object.assign(race.markApproach, {left: .5, right: .54125, y: .16});
@@ -137,4 +137,22 @@ test('上り・下りの移動距離は従来の2倍で、下りと上りの比�
     distances.push(travelled);
   }
   assert.ok(Math.abs(distances[1] / distances[0] - 1.5) < 1e-8);
+});
+
+
+test('上マークは風向によらず中心から左の水平線で自動操舵を終了する（A・B）',()=>{
+  for(const [format,lap] of cases)for(const wind of [-40,0,35]){
+    const {race,boat}=setup(format);
+    place(boat,edge,-20,1,lap);
+    race.setViewState({time:1,wind,speed:12});
+    race.startMarkRounding(boat,0,.05,width,height);
+    const route=boat.markRoute,total=route.points.at(-1).distance;
+    race.advanceMarkRounding(boat,total-1e-4,width,height);
+    assert.ok(boat.markRoute);assert.equal(boat.leg,'upwind');
+    assert.ok(boat.y<markY/height);
+    race.advanceMarkRounding(boat,1e-4,width,height);
+    assert.equal(boat.markRoute,null);assert.equal(boat.leg,'downwind');
+    near(boat.y*height,markY);assert.ok(boat.x*width<markX);
+    assert.ok(Math.cos(boat.heading)<0);
+  }
 });

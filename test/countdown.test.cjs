@@ -81,12 +81,12 @@ test('艇の判定円の面積が約50％重なると接触する',()=>{
  assert.ok(boat.x<.51);
 });
 
-test('他艇の風下4艇身以内では上り角度が20度悪化する',()=>{
- for(const side of [1,-1]){
-  const race=calm(),boat=race.boats[0],other=race.boats[1];boat.side=side;boat.y=.96;
+test('A・Bとも他艇の風下4艇身以内でも設定した上り角度を保つ',()=>{
+ for(const format of ['A','B'])for(const side of [1,-1]){
+  const race=calm(format),boat=race.boats[0],other=race.boats[1];boat.side=side;boat.y=.96;
   Object.assign(other,{x:boat.x,y:boat.y-40/480});
   race.prestart(boat,'upwind');race.advanceCountdown(.05);
-  assert.ok(Math.abs(boat.heading*180/Math.PI+side*75)<1e-8);
+  assert.ok(Math.abs(boat.heading*180/Math.PI+side*55)<1e-8);
   other.x=.9;race.advanceCountdown(.1);
   assert.ok(Math.abs(boat.heading*180/Math.PI+side*55)<1e-8);
  }
@@ -342,5 +342,49 @@ test('A・Bの初期タックはシードで再現し、全艇のアイコン外
    }
   }
   assert.equal(sides.size,2);
+ }
+});
+
+test('A・Bの風下1艇身に一部でも重なると待機・上り・バック中の漂流が2倍になる',()=>{
+ for(const format of ['A','B'])for(const mode of [null,'upwind','back']){
+  const run=shadow=>{
+   const race=calm(format),boat=race.boats[0];
+   // Position the target in the last part of the rectangle: its center is outside.
+   Object.assign(boat,{x:.5,y:.96,side:1});
+   Object.assign(race.boats[1],{x:shadow?.5:.8,y:.96-12/480,side:1});
+   if(mode)race.prestart(boat,mode);
+   race.advanceCountdown(.05);
+   return {x:boat.x,y:boat.y,heading:boat.heading,race};
+  };
+  const normal=run(false),shadow=run(true);
+  const drift=.0334*(normal.race.speed/12)*.06*.05;
+  assert.ok(Math.abs(shadow.y-normal.y-drift)<1e-10);
+  assert.equal(shadow.heading,normal.heading);
+  const boat=shadow.race.boats[0];
+  shadow.race.boats[1].x=.8;
+  const y=boat.y;
+  if(mode)shadow.race.prestart(boat,mode);
+  const normalBoat=normal.race.boats[0],normalY=normalBoat.y;
+  if(mode)normal.race.prestart(normalBoat,mode);
+  shadow.race.advanceCountdown(.1);normal.race.advanceCountdown(.1);
+  assert.ok(Math.abs((boat.y-y)-(normalBoat.y-normalY))<1e-10);
+ }
+});
+
+test('風下範囲は風向に従い、幅の外と1艇身より遠い艇は対象外',()=>{
+ const context=vm.createContext({module:{exports:{}}});
+ vm.runInContext(source.replace('return {boats,markApproach,','return {prestartWindShadow,boats,markApproach,'),context);
+ for(const format of ['A','B'])for(const direction of [0,45,90,180]){
+  const race=context.module.exports.createRace({seed:42,spatialSpeed:false});
+  race.prepare(.75,{format});race.setViewState({time:0,wind:direction,speed:12});
+  race.boats.forEach(b=>b.retired=true);
+  const [boat,other]=race.boats;boat.retired=false;other.retired=false;
+  const angle=direction*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  other.x=.5;other.y=.96;other.heading=angle;boat.heading=angle;
+  function place(across,down){boat.x=.5+(across*c-down*s)/640;boat.y=.96+(across*s+down*c)/480;}
+  place(0,12);assert.equal(race.prestartWindShadow(boat),true,'艇の一部だけが範囲に入る');
+  place(0,15);assert.equal(race.prestartWindShadow(boat),false,'1艇身を超えた範囲');
+  place(6,8);assert.equal(race.prestartWindShadow(boat),false,'他艇の幅の外');
+  place(0,-8);assert.equal(race.prestartWindShadow(boat),false,'風上側');
  }
 });
