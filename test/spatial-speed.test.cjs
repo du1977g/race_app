@@ -7,12 +7,13 @@ const settings=vector=>({amplitude:20,period:20,irregularity:50,vector});
 test('初期値と各設定の範囲・型を検証する',()=>{
  assert.equal(defaultVectorWind.meanSpeed,9);assert.equal(defaultVectorWind.directionVariation,30);assert.equal(defaultVectorWind.speedVariation,30);
  assert.equal(defaultVectorWind.spatialScale,200);assert.equal(defaultVectorWind.timeScale,60);
- const fixed={advectionSpeed:4,updateHz:10,ouSigma:8,ouReturnTime:60};
+ assert.equal(defaultVectorWind.ouSigma,8);
+ const fixed={advectionSpeed:4,updateHz:10,ouReturnTime:60};
  for(const [key,value] of Object.entries(fixed))assert.equal(defaultVectorWind[key],value);
  for(const [key,p] of Object.entries(vectorWindParameters))for(const value of [NaN,Infinity,'1',null,p.min-1,p.max+1])assert.throws(()=>validateWindSettings(settings({[key]:value})),RangeError);
  const saved={meanSpeed:8,advectionSpeed:0,updateHz:2.5,ouSigma:0,ouReturnTime:100};
- assert.deepEqual(validateWindSettings(settings(saved)).vector,{...defaultVectorWind,meanSpeed:8,...fixed});
- assert.deepEqual(createVectorWindField(42,saved).config,{...defaultVectorWind,meanSpeed:8,...fixed});
+ assert.deepEqual(validateWindSettings(settings(saved)).vector,{...defaultVectorWind,meanSpeed:8,ouSigma:0,...fixed});
+ assert.deepEqual(createVectorWindField(42,saved).config,{...defaultVectorWind,meanSpeed:8,ouSigma:0,...fixed});
  assert.throws(()=>validateWindSettings(settings(null)),RangeError);
  assert.throws(()=>createVectorWindField(-1),RangeError);
 });
@@ -54,6 +55,22 @@ test('OUは同じシードで再現でき、局所変動を0にすると場の�
  assert.notEqual(a.mean(0).direction,a.mean(60).direction);
  const minimumWind=createVectorWindField(42,{meanSpeed:1,speedVariation:0});
  assert.equal(minimumWind.sample(100,200,20).speed,1);
+});
+
+test('レースA・Bで全体と局所の風向変動を0にすると真北からの風向に固定する',()=>{
+ for(const format of ['A','B']){
+  const windSettings=settings({meanDirection:0,directionVariation:0,ouSigma:0});
+  const race=createRace({seed:42});
+  race.prepare(.75,{format,windSettings});
+  const remote=createRace();
+  remote.setWindDescriptor(race.windDescriptor);
+  assert.equal(race.format,format);
+  assert.equal(remote.windDescriptor.settings.vector.ouSigma,0);
+  for(const time of [-3,0,1,60,300])for(const [x,y] of [[.1,.2],[.8,.7]]){
+   assert.equal(race.windAt(x,y,time).direction,0);
+   assert.deepEqual(remote.windAt(x,y,time),race.windAt(x,y,time));
+  }
+ }
 });
 
 test('各艇は同じ場の局所風に対して55度で進み、局所風速が艇速へ反映される',()=>{

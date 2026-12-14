@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const {createRace}=require('../race-engine');
 const html=readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
-const prepare=html.slice(html.indexOf('function prepareLocalRace(){'),html.indexOf('function startRace('));
+const prepare=html.slice(html.indexOf('function prepareLocalRace('),html.indexOf('function startRace('));
 const restart=html.slice(html.indexOf('function restartRace(){'),html.indexOf('function toggleSpectate(){'));
 test('通常・自動レース・カウント中・リプレイからリスタートすると開始待機画面へ戻る（A・B）',()=>{
  for(const format of ['A','B'])for(const mode of ['racing','spectating','countdown','replay']){
@@ -15,7 +15,7 @@ test('通常・自動レース・カウント中・リプレイからリスタ�
   const context=vm.createContext({race,online:null,playMode:'solo',running:mode==='racing'||mode==='spectating',countingDown:mode==='countdown',spectating:mode==='spectating',replaying:mode==='replay',replayPaused:true,replayTrails:[1],raceFrames:[1],finishPlace:1,finished:true,localSimulationTime:3,localStep:60,
    interval:11,replayTimer:12,showToastTimer:13,soloSeries:series,
    ownBoat:()=>race.boats[0],$:id=>buttons[id],canvas:{clientWidth:640,clientHeight:480},soloCourse:{width:640,height:480},
-   localAspect:()=>.75,pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:format,pendingStartLineAngle:0,pendingStartLineAngleMode:'manual',pendingCountdownSeconds:10,
+   localAspect:()=>.75,pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:format,pendingStartLineAngle:0,pendingStartLineAngleMode:'manual',pendingUpperMark:{mode:'random',position:50},pendingCountdownSeconds:10,
    clearInterval:id=>cleared.push(id),clearTimeout:id=>cleared.push(id),resetView(){},syncLocalRace(){},updateRaceButton(){},draw(){}
   });
   vm.runInContext(prepare+restart,context);context.restartRace();

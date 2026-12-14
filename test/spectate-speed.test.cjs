@@ -7,7 +7,7 @@ const {test}=require('node:test');
 const {createRace}=require('../race-engine');
 const RaceScoring=require('../scoring');
 const html=readFileSync(join(__dirname,'../index.html'),'utf8');
-const source=html.slice(html.indexOf('function frame(now){'),html.indexOf('function prepareLocalRace(){'));
+const source=html.slice(html.indexOf('function frame(now){'),html.indexOf('function prepareLocalRace('));
 function setup(rate=1,spectating=true){
  const race=createRace({cpuProfiles:true,seed:42});race.boats.forEach((b,i)=>b.x=.46+.02*i);race.prepare(.75);Object.assign(race.markApproach,{left:.5,right:.54125,y:.16});
  const frames=[],steps=[];
@@ -45,11 +45,11 @@ test('自動レースは5艇の成績を保存してから、同じ速度で5秒
  for(const rate of [1,2,4]){
   const {race,context}=setup(rate);const timers=[];
   Object.assign(context,{clock:0,canvas:{clientWidth:640,clientHeight:480},localAspect:()=>.75,
-   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:'B',raceFrames:[],pendingStartLineAngle:0,pendingStartLineAngleMode:'manual',pendingCountdownSeconds:5,
+   pendingWindSettings:race.windSettings,pendingBoatSettings:race.boatSettings,pendingRaceFormat:'B',raceFrames:[],pendingStartLineAngle:0,pendingStartLineAngleMode:'manual',pendingUpperMark:{mode:'random',position:50},pendingCountdownSeconds:5,
    resetView(){},stopReplay(){},performance:{now:()=>context.clock},
    setInterval(callback,ms){timers.push({callback,ms});return timers.length;},
   });
-  vm.runInContext(html.slice(html.indexOf('function prepareLocalRace(){'),html.indexOf('function toggleSpectate(){')),context);
+  vm.runInContext(html.slice(html.indexOf('function prepareLocalRace('),html.indexOf('function toggleSpectate(){')),context);
   for(let round=0;round<3;round++){
    // Completion includes a DNF; every ended boat counts towards the next race.
    race.boats.forEach((b,i)=>{b.finishAt=i===4?null:context.t+i;b.missedFinish=i===4;});

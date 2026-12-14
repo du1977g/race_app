@@ -15,6 +15,12 @@ function validateStartLineAngleMode(value='manual'){
  if(value!=='manual'&&value!=='random')throw new RangeError('Invalid start line angle mode');
  return value;
 }
+function validateUpperMark(value={}){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw new RangeError('Invalid upper mark');
+ const {mode='random',position=50}=value;
+ if((mode!=='manual'&&mode!=='random')||!Number.isInteger(position)||position<30||position>70)throw new RangeError('Invalid upper mark');
+ return {mode,position};
+}
 // Rotate the original segment about its center, keeping its physical length.
 // Positive angles raise the right buoy in screen coordinates.
 function startLineGeometry(angle=0,aspect=onlineCourse.height/onlineCourse.width){
@@ -96,10 +102,11 @@ const vectorWindParameters=Object.freeze({
  spatialScale:{label:'空間変動スケール',unit:'m',min:50,max:500,step:5,value:200},
  timeScale:{label:'時間変動スケール',unit:'秒',min:10,max:200,step:5,value:60},
  meanDirection:{label:'平均風向（北から）',unit:'度',min:-30,max:30,step:1,value:0},
+ ouSigma:{label:'コース全体の風向の揺れ',unit:'度',min:0,max:30,step:1,value:8},
 });
 const defaultVectorWind=Object.freeze({
  ...Object.fromEntries(Object.entries(vectorWindParameters).map(([key,p])=>[key,p.value])),
- advectionSpeed:4,updateHz:10,ouSigma:8,ouReturnTime:60
+ advectionSpeed:4,updateHz:10,ouReturnTime:60
 });
 function validateVectorWind(value={}){
 if(!value||typeof value!=='object'||Array.isArray(value))throw new RangeError('Invalid vector wind');
@@ -863,11 +870,14 @@ const nextFormat=validateRaceFormat(raceOptions.format??initialFormat);
 const nextCountdownSeconds=validateCountdownSeconds(raceOptions.countdownSeconds);
 let nextStartLineAngle=validateStartLineAngle(raceOptions.startLineAngle??options.startLineAngle);
 const nextStartLineAngleMode=validateStartLineAngleMode(raceOptions.startLineAngleMode??options.startLineAngleMode);
+const upperMark=validateUpperMark(raceOptions.upperMark??options.upperMark);
 const seed=raceOptions.seed??options.seed??Math.floor(windRandom()*4294967296);
 const sequence=windSequenceForSeed(seed);
 if(nextStartLineAngleMode==='random'){
- const choice=Math.floor(seededWindRandom(seed^0x51a9e)()*22);
- nextStartLineAngle=choice<11?choice-15:choice-6;
+ let choice=Math.floor(seededWindRandom(seed^0x51a9e)()*22);
+ const previous=raceOptions.course?.previousStartLineAngle;
+ if(previous===(choice<11?choice-15:choice-6))choice=(choice+1)%22;
+ nextStartLineAngle=raceOptions.course?.startLineAngle??(choice<11?choice-15:choice-6);
 }
 boatSettings=nextBoatSettings;
 format=nextFormat;
@@ -885,7 +895,10 @@ activeWindSettings=settings;windSeed=seed;windPhases=sequence.phases;
 vectorField=options.spatialSpeed===false?null:createVectorWindField(seed,settings.vector);
 world={width:(raceOptions.width??onlineCourse.width)*gridMeters/gridSize,height:(raceOptions.height??(raceOptions.width??onlineCourse.width)*aspect)*gridMeters/gridSize};
 windSpeedPhase=sequence.speedPhase;windSpeedRate=sequence.speedRate;
-randomizeCourse(aspect);updateWind();
+const markLeft=upperMark.mode==='manual'?upperMark.position/100-.04125/2:raceOptions.course?.markLeft;
+if(markLeft===undefined)randomizeCourse(aspect);
+else Object.assign(markApproach,{left:markLeft,right:markLeft+.04125});
+updateWind();
 const line=startLine(aspect);
 const ordered=[...boats].sort((a,b)=>a.x-b.x);
 const startRandom=seededWindRandom(seed^0x57a47);
@@ -1157,5 +1170,5 @@ Object.assign(exports,{cpuProfiles,automaticYellowProfile,averageObservedWind,pr
 Object.assign(exports,{vectorWindParameters,defaultVectorWind,validateVectorWind,createSimplexNoise,createVectorWindField});
 Object.assign(exports,{defaultWindSpeedRange,validateWindSpeedRange});
 Object.assign(exports,{boatParameters,defaultBoatSettings,validateBoatSettings});
-Object.assign(exports,{validateRaceFormat,validateStartLineAngle,validateStartLineAngleMode,startLineGeometry});
+Object.assign(exports,{validateRaceFormat,validateStartLineAngle,validateStartLineAngleMode,validateUpperMark,startLineGeometry});
 })(typeof module==='object'?module.exports:(globalThis.CourseRace={}));

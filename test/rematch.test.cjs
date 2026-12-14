@@ -41,7 +41,8 @@ test('再戦ボタンは終了後のホストだけに表示し、接続状況�
     assert.equal(buttons.rematch.disabled, true);
     assert.equal(buttons.normalRaceControls.hidden,phase==='countdown');
     assert.equal(buttons.prestartControls.hidden,phase!=='countdown');
-    assert.equal(buttons.restartRace.hidden,!['countdown','racing'].includes(phase));
+    assert.equal(buttons.restartRace.hidden,!['staging','countdown','racing'].includes(phase));
+    assert.equal(buttons.restartRace.textContent,['countdown','racing'].includes(phase)?'リスタート':'再読み込み');
     if(phase==='countdown')assert.equal(buttons.pump.hidden,true);
   }
   render('results', 0, false);
@@ -379,3 +380,44 @@ for (const raceFormat of ['A', 'B']) {
     assert.equal(closedRoom.messages.at(-1).type, 'expired');
   });
 }
+
+
+test('レースA・Bでコース再読み込みを共有し、表示中の配置でスタートする', () => {
+  for (const raceFormat of ['A', 'B']) {
+    const {connect, send} = setupServer(() => 0);
+    const host = connect(), guest = connect();
+    send(host, {type: 'create', name: 'Host', raceFormat, startLineAngleMode: 'random'});
+    const {room} = host;
+    send(guest, {type: 'join', code: room.code, name: 'Guest'});
+    send(host, {type: 'start'});
+    const originalId = room.raceId, originalAngle = room.race.startLineAngle;
+    send(guest, {type: 'restart', raceId: originalId});
+    assert.equal(room.raceId, originalId);
+    send(host, {type: 'restart', raceId: originalId});
+    assert.equal(room.phase, 'staging');
+    assert.equal(room.raceId, originalId + 1);
+    const angle = room.race.startLineAngle;
+    assert.notEqual(angle, originalAngle);
+    for (const socket of [host, guest]) {
+      assert.equal(socket.messages.at(-1).startLineAngle, angle);
+      assert.equal(socket.messages.at(-1).mark, room.race.markApproach.left);
+    }
+    const settings = room.windSettings;
+    send(host, {type: 'windSettings', settings, upperMark: {mode: 'manual', position: 71}});
+    assert.equal(host.messages.at(-1).type, 'windSettingsError');
+    send(host, {type: 'windSettings', settings, upperMark: {mode: 'manual', position: 65}});
+    const mark = room.race.markApproach.left;
+    assert.ok(Math.abs((mark + room.race.markApproach.right) / 2 - .65) < 1e-9);
+    assert.equal(room.race.startLineAngle, angle);
+    assert.equal(guest.messages.at(-1).mark, mark);
+    send(host, {type: 'restart', raceId: room.raceId});
+    assert.equal(room.race.markApproach.left, mark);
+    const stagedAngle = room.race.startLineAngle;
+    send(host, {type: 'begin', raceId: room.raceId});
+    assert.equal(room.phase, 'countdown');
+    assert.equal(room.race.format, raceFormat);
+    assert.equal(room.race.startLineAngle, stagedAngle);
+    assert.equal(room.race.markApproach.left, mark);
+    assert.equal(guest.messages.at(-1).mark, mark);
+  }
+});
